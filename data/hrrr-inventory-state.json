@@ -2,34 +2,8 @@
   "schema": "stormchase-hrrr-observation-history/1",
   "model": "HRRR",
   "field": "TMP:2 m above ground",
-  "updatedAt": "2026-12-05T02:37:13Z",
+  "updatedAt": "2026-12-05T12:30:49Z",
   "records": {
-    "2026-11-30T00:00:00Z__f03__TMP2m": {
-      "runAt": "2026-11-30T00:00:00Z",
-      "leadHours": 3,
-      "validAt": "2026-11-30T03:00:00Z",
-      "firstObservedIndexAt": "2026-11-30T02:54:18Z",
-      "lastObservedIndexAt": "2026-11-30T02:54:18Z",
-      "lastObserved404At": null,
-      "sourceIndexLastModified": "2026-11-30T00:56:16Z",
-      "sourceIndexETag": "\"9b7aca9cd37ab79c85dd187011d4613c\"",
-      "lastObservedStatus": "inventory_observed",
-      "latestObservationAt": "2026-11-30T02:54:18Z",
-      "indexBecameObservableBetween": null
-    },
-    "2026-11-30T01:00:00Z__f02__TMP2m": {
-      "runAt": "2026-11-30T01:00:00Z",
-      "leadHours": 2,
-      "validAt": "2026-11-30T03:00:00Z",
-      "firstObservedIndexAt": "2026-11-30T02:54:18Z",
-      "lastObservedIndexAt": "2026-11-30T02:54:18Z",
-      "lastObserved404At": null,
-      "sourceIndexLastModified": "2026-11-30T01:56:47Z",
-      "sourceIndexETag": "\"a71e66360958f8c7b6a914c7c8e67fa7\"",
-      "lastObservedStatus": "inventory_observed",
-      "latestObservationAt": "2026-11-30T02:54:18Z",
-      "indexBecameObservableBetween": null
-    },
     "2026-11-30T11:00:00Z__f03__TMP2m": {
       "runAt": "2026-11-30T11:00:00Z",
       "leadHours": 3,
@@ -236,6 +210,32 @@
       "sourceIndexETag": "\"64a29cff27a4991d9aed086341ae9427\"",
       "lastObservedStatus": "inventory_observed",
       "latestObservationAt": "2026-12-05T02:37:13Z",
+      "indexBecameObservableBetween": null
+    },
+    "2026-12-05T10:00:00Z__f03__TMP2m": {
+      "runAt": "2026-12-05T10:00:00Z",
+      "leadHours": 3,
+      "validAt": "2026-12-05T13:00:00Z",
+      "firstObservedIndexAt": "2026-12-05T12:30:49Z",
+      "lastObservedIndexAt": "2026-12-05T12:30:49Z",
+      "lastObserved404At": null,
+      "sourceIndexLastModified": "2026-12-05T10:59:14Z",
+      "sourceIndexETag": "\"9261d637493239cbd607fbb6aea984be\"",
+      "lastObservedStatus": "inventory_observed",
+      "latestObservationAt": "2026-12-05T12:30:49Z",
+      "indexBecameObservableBetween": null
+    },
+    "2026-12-05T11:00:00Z__f02__TMP2m": {
+      "runAt": "2026-12-05T11:00:00Z",
+      "leadHours": 2,
+      "validAt": "2026-12-05T13:00:00Z",
+      "firstObservedIndexAt": "2026-12-05T12:30:49Z",
+      "lastObservedIndexAt": "2026-12-05T12:30:49Z",
+      "lastObserved404At": null,
+      "sourceIndexLastModified": "2026-12-05T11:55:24Z",
+      "sourceIndexETag": "\"7fea91ac186ac8bee427a6dce35578ad\"",
+      "lastObservedStatus": "inventory_observed",
+      "latestObservationAt": "2026-12-05T12:30:49Z",
       "indexBecameObservableBetween": null
     }
   },
