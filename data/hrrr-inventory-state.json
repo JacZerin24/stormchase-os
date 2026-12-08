@@ -2,7 +2,7 @@
   "schema": "stormchase-hrrr-observation-history/1",
   "model": "HRRR",
   "field": "TMP:2 m above ground",
-  "updatedAt": "2026-12-08T03:44:42Z",
+  "updatedAt": "2026-12-08T15:49:12Z",
   "records": {
     "2026-12-03T19:00:00Z__f03__TMP2m": {
       "runAt": "2026-12-03T19:00:00Z",
@@ -315,10 +315,36 @@
       "lastObservedStatus": "inventory_observed",
       "latestObservationAt": "2026-12-08T03:44:42Z",
       "indexBecameObservableBetween": null
+    },
+    "2026-12-08T13:00:00Z__f03__TMP2m": {
+      "runAt": "2026-12-08T13:00:00Z",
+      "leadHours": 3,
+      "validAt": "2026-12-08T16:00:00Z",
+      "firstObservedIndexAt": "2026-12-08T15:49:12Z",
+      "lastObservedIndexAt": "2026-12-08T15:49:12Z",
+      "lastObserved404At": null,
+      "sourceIndexLastModified": "2026-12-08T14:06:05Z",
+      "sourceIndexETag": "\"66c45d5bff7c970f021162dc58c1d376\"",
+      "lastObservedStatus": "inventory_observed",
+      "latestObservationAt": "2026-12-08T15:49:12Z",
+      "indexBecameObservableBetween": null
+    },
+    "2026-12-08T14:00:00Z__f02__TMP2m": {
+      "runAt": "2026-12-08T14:00:00Z",
+      "leadHours": 2,
+      "validAt": "2026-12-08T16:00:00Z",
+      "firstObservedIndexAt": "2026-12-08T15:49:12Z",
+      "lastObservedIndexAt": "2026-12-08T15:49:12Z",
+      "lastObserved404At": null,
+      "sourceIndexLastModified": "2026-12-08T14:55:02Z",
+      "sourceIndexETag": "\"5de510974dbf2be136f98575cb5d1417\"",
+      "lastObservedStatus": "inventory_observed",
+      "latestObservationAt": "2026-12-08T15:49:12Z",
+      "indexBecameObservableBetween": null
     }
   },
-  "recordsRetained": 24,
-  "positiveIndexRecords": 24,
+  "recordsRetained": 26,
+  "positiveIndexRecords": 26,
   "availabilityWindowBoundedRecords": 0,
   "interpretation": "First seen is StormChase OS observation, not NOAA original publication. An observed 404-to-200 interval bounds index accessibility, not GRIB completeness."
 }
