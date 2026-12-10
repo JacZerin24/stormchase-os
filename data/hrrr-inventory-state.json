@@ -2,60 +2,8 @@
   "schema": "stormchase-hrrr-observation-history/1",
   "model": "HRRR",
   "field": "TMP:2 m above ground",
-  "updatedAt": "2026-12-10T05:54:24Z",
+  "updatedAt": "2026-12-10T23:23:23Z",
   "records": {
-    "2026-12-05T10:00:00Z__f03__TMP2m": {
-      "runAt": "2026-12-05T10:00:00Z",
-      "leadHours": 3,
-      "validAt": "2026-12-05T13:00:00Z",
-      "firstObservedIndexAt": "2026-12-05T12:30:49Z",
-      "lastObservedIndexAt": "2026-12-05T12:30:49Z",
-      "lastObserved404At": null,
-      "sourceIndexLastModified": "2026-12-05T10:59:14Z",
-      "sourceIndexETag": "\"9261d637493239cbd607fbb6aea984be\"",
-      "lastObservedStatus": "inventory_observed",
-      "latestObservationAt": "2026-12-05T12:30:49Z",
-      "indexBecameObservableBetween": null
-    },
-    "2026-12-05T11:00:00Z__f02__TMP2m": {
-      "runAt": "2026-12-05T11:00:00Z",
-      "leadHours": 2,
-      "validAt": "2026-12-05T13:00:00Z",
-      "firstObservedIndexAt": "2026-12-05T12:30:49Z",
-      "lastObservedIndexAt": "2026-12-05T12:30:49Z",
-      "lastObserved404At": null,
-      "sourceIndexLastModified": "2026-12-05T11:55:24Z",
-      "sourceIndexETag": "\"7fea91ac186ac8bee427a6dce35578ad\"",
-      "lastObservedStatus": "inventory_observed",
-      "latestObservationAt": "2026-12-05T12:30:49Z",
-      "indexBecameObservableBetween": null
-    },
-    "2026-12-05T18:00:00Z__f03__TMP2m": {
-      "runAt": "2026-12-05T18:00:00Z",
-      "leadHours": 3,
-      "validAt": "2026-12-05T21:00:00Z",
-      "firstObservedIndexAt": "2026-12-05T20:49:34Z",
-      "lastObservedIndexAt": "2026-12-05T20:49:34Z",
-      "lastObserved404At": null,
-      "sourceIndexLastModified": "2026-12-05T18:56:25Z",
-      "sourceIndexETag": "\"160f19464cb7d321100dfa1258b6c3cf\"",
-      "lastObservedStatus": "inventory_observed",
-      "latestObservationAt": "2026-12-05T20:49:34Z",
-      "indexBecameObservableBetween": null
-    },
-    "2026-12-05T19:00:00Z__f02__TMP2m": {
-      "runAt": "2026-12-05T19:00:00Z",
-      "leadHours": 2,
-      "validAt": "2026-12-05T21:00:00Z",
-      "firstObservedIndexAt": "2026-12-05T20:49:34Z",
-      "lastObservedIndexAt": "2026-12-05T20:49:34Z",
-      "lastObserved404At": null,
-      "sourceIndexLastModified": "2026-12-05T19:55:18Z",
-      "sourceIndexETag": "\"88f0f1a97e9b73577f2028a77ee1b285\"",
-      "lastObservedStatus": "inventory_observed",
-      "latestObservationAt": "2026-12-05T20:49:34Z",
-      "indexBecameObservableBetween": null
-    },
     "2026-12-06T00:00:00Z__f03__TMP2m": {
       "runAt": "2026-12-06T00:00:00Z",
       "leadHours": 3,
@@ -315,10 +263,36 @@
       "lastObservedStatus": "inventory_observed",
       "latestObservationAt": "2026-12-10T05:54:24Z",
       "indexBecameObservableBetween": null
+    },
+    "2026-12-10T20:00:00Z__f03__TMP2m": {
+      "runAt": "2026-12-10T20:00:00Z",
+      "leadHours": 3,
+      "validAt": "2026-12-10T23:00:00Z",
+      "firstObservedIndexAt": "2026-12-10T23:23:23Z",
+      "lastObservedIndexAt": "2026-12-10T23:23:23Z",
+      "lastObserved404At": null,
+      "sourceIndexLastModified": "2026-12-10T21:00:39Z",
+      "sourceIndexETag": "\"a530356b2338956069ab0e75b1a4fc09\"",
+      "lastObservedStatus": "inventory_observed",
+      "latestObservationAt": "2026-12-10T23:23:23Z",
+      "indexBecameObservableBetween": null
+    },
+    "2026-12-10T21:00:00Z__f02__TMP2m": {
+      "runAt": "2026-12-10T21:00:00Z",
+      "leadHours": 2,
+      "validAt": "2026-12-10T23:00:00Z",
+      "firstObservedIndexAt": "2026-12-10T23:23:23Z",
+      "lastObservedIndexAt": "2026-12-10T23:23:23Z",
+      "lastObserved404At": null,
+      "sourceIndexLastModified": "2026-12-10T21:55:29Z",
+      "sourceIndexETag": "\"4f70a2c5f882970f20b037ee8edbeb2d\"",
+      "lastObservedStatus": "inventory_observed",
+      "latestObservationAt": "2026-12-10T23:23:23Z",
+      "indexBecameObservableBetween": null
     }
   },
-  "recordsRetained": 24,
-  "positiveIndexRecords": 24,
+  "recordsRetained": 22,
+  "positiveIndexRecords": 22,
   "availabilityWindowBoundedRecords": 0,
   "interpretation": "First seen is StormChase OS observation, not NOAA original publication. An observed 404-to-200 interval bounds index accessibility, not GRIB completeness."
 }
