@@ -20,3 +20,7 @@
 - The four workflows on scheduler guard commit `f56c235a46f5f41eb5ed295cf2e0fd4047676820` succeeded, including [scheduler CI](https://github.com/JacZerin24/stormchase-os/actions/runs/49985053534) and [model CI](https://github.com/JacZerin24/stormchase-os/actions/runs/49985053517).
 - The cadence CLI now refuses incomplete or capped GitHub captures. All 11 cadence unit tests passed locally. A fresh read-only query scoped to the publisher workflow and main, with the full closed interval and no event or status filter, matched GitHub's total of 24 unique runs. Reproduced **24/290 (8.28%)** same-window successes and **266/290** windows with no run created in the returned workflow history. This does not establish public uptime, NOAA readiness, or why runs were missing.
 - No deployment or scheduling change. Next priority: SC-R01C, draft provider-neutral monotonic publication and compare optional storage without activating a provider. Keep PR #30 in draft and the external scheduler disabled.
+
+### P0 pre-merge independent review (December 17 UTC)
+
+- Reviewed exact-head CI for 3ed694ef5efe4f9542fd1b2d7e91677bd6dcae56: all four workflows passed before new changes. Added token-free public dry-run, versioned dispatch receipt evidence, tighter dry-run deadline classification, wider publisher unit CI coverage, and a frontend-only ordinary Pages push trigger. See docs/SC-R01-P0-REVIEW.md. New head requires CI verification; owner approval and external dry-run setup remain separate. No paid resource, credential, production merge or scheduler activation.

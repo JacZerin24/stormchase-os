@@ -37,9 +37,13 @@ export async function tick({scheduledTime, clock=Date.now, env, request=fetch}) 
   // An expired or malformed trigger must not consume an API call.
   const preliminary = decide([], scheduledTime, clock());
   if (preliminary.action !== "dispatch_candidate") return preliminary;
-  if (!env.GITHUB_TOKEN) throw Error("Missing repository-scoped GitHub token");
-  const headers = {"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json",
+  // The public repo supports anonymous read-only inspection. Never require
+  // an Actions-write credential merely to evaluate the dry-run candidate.
+  const enabled = env.ENABLE_DISPATCH === "true";
+  if (enabled && !env.GITHUB_TOKEN) throw Error("Missing repository-scoped GitHub token for enabled dispatch");
+  const headers = {"Accept":"application/vnd.github+json",
                    "X-GitHub-Api-Version":"2026-03-10","User-Agent":"StormChaseOS-scheduler"};
+  if (env.GITHUB_TOKEN) headers.Authorization = "Bearer "+env.GITHUB_TOKEN;
   const response = await request(endpoint+"/runs?branch=main&per_page=20", {headers, redirect:"error", signal:AbortSignal.timeout(TIMEOUT_MS)});
   if (!response.ok) throw Error("GitHub run-list HTTP "+response.status);
   const body = await response.json();
@@ -56,18 +60,26 @@ export async function tick({scheduledTime, clock=Date.now, env, request=fetch}) 
   // :18 is observation only. This prevents the two configured triggers
   // from submitting twice when an earlier POST outcome is unknown.
   if (!dispatchMinute(scheduledTime)) return {...decision, action:"observation_only"};
-  if (env.ENABLE_DISPATCH !== "true") return {...decision, action:"dry_run_would_dispatch"};
   // No blind POST retry: a timeout can occur after GitHub accepted the request.
   // Re-read the clock immediately before POST: GET must not stretch the
   // active dispatch checkpoint. :58 gets at most one minute of start slack.
   const submitAt = clock();
   if (submitAt < scheduledTime || submitAt >= scheduledTime + MINUTE)
     return {...decision, action:"skip_dispatch_deadline"};
+  if (!enabled) return {...decision, action:"dry_run_would_dispatch"};
   const result = await request(endpoint+"/dispatches", {method:"POST",
     headers:{...headers,"Content-Type":"application/json"},redirect:"error",signal:AbortSignal.timeout(TIMEOUT_MS),
     body:JSON.stringify({ref:"main"})});
   if (result.status !== 204 && result.status !== 200) throw Error("GitHub dispatch HTTP "+result.status);
-  return {...decision, action:"dispatch_accepted", httpStatus:result.status};
+  if (result.status === 200) {
+    // The 2026-03-10 API returns the run ID. If parsing fails, the POST
+    // may still have succeeded; do not retry or claim an identified run.
+    const receipt = await result.json();
+    if (!Number.isSafeInteger(receipt.workflow_run_id) || receipt.workflow_run_id <= 0)
+      throw Error("Dispatch accepted with invalid run receipt; outcome ambiguous");
+    return {...decision, action:"dispatch_accepted", httpStatus:200, runId:receipt.workflow_run_id};
+  }
+  return {...decision, action:"dispatch_accepted", httpStatus:204};
 }
 export default {
   async scheduled(controller, env) {

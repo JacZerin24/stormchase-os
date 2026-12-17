@@ -67,3 +67,35 @@ test("impossible total count fails closed",async()=>{
   await assert.rejects(tick({scheduledTime:now,clock:()=>now,env:{GITHUB_TOKEN:"fixture"},
     request:async()=>new Response(JSON.stringify({total_count:0,workflow_runs:[run(now)]}))}),/Invalid GitHub run-list/);
 });
+
+test("public dry-run works with no credentials and no POST",async()=>{
+  const r=await tick({scheduledTime:now,clock:()=>now,env:{},request:async(_u,o)=>{
+    assert.equal(o.method,undefined);assert.equal(o.headers.Authorization,undefined);
+    return new Response(JSON.stringify({total_count:0,workflow_runs:[]}));
+  }});
+  assert.equal(r.action,"dry_run_would_dispatch");
+});
+test("enabled mode without token makes no API call",async()=>{
+  await assert.rejects(tick({scheduledTime:now,clock:()=>now,env:{ENABLE_DISPATCH:"true"},
+    request:async()=>assert.fail("Unexpected request")}),/Missing repository-scoped/);
+});
+test("dry-run reports expired dispatch deadline accurately",async()=>{
+  const late=now+60000;
+  const r=await tick({scheduledTime:now,clock:()=>late,env:{},request:async(_u,o)=>{
+    assert.equal(o.method,undefined);return new Response(JSON.stringify({total_count:0,workflow_runs:[]}));
+  }});
+  assert.equal(r.action,"skip_dispatch_deadline");
+});
+test("2026 API receipt records run ID",async()=>{
+  const r=await tick({scheduledTime:now,clock:()=>now,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},
+    request:async(_u,o)=>o.method==="POST"?new Response(JSON.stringify({workflow_run_id:123}),{status:200}):
+      new Response(JSON.stringify({total_count:0,workflow_runs:[]}))});
+  assert.equal(r.action,"dispatch_accepted");assert.equal(r.runId,123);
+});
+test("malformed 200 dispatch receipt fails without retry",async()=>{
+  let calls=0;
+  await assert.rejects(tick({scheduledTime:now,clock:()=>now,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},
+    request:async(_u,o)=>{calls++;return o.method==="POST"?new Response(JSON.stringify({}),{status:200}):
+      new Response(JSON.stringify({total_count:0,workflow_runs:[]}));}}),/ambiguous/);
+  assert.equal(calls,2);
+});
