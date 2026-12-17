@@ -30,10 +30,10 @@ Reference:
 
 Run with authenticated gh CLI; obtain complete paginated workflow history for the interval, including every event on main:
 ```bash
-gh api --paginate --slurp 'repos/JacZerin24/stormchase-os/actions/workflows/hrrr-live-publish.yml/runs?branch=main&per_page=100' > /tmp/hrrr-runs.json
+gh api --paginate --slurp 'repos/JacZerin24/stormchase-os/actions/workflows/hrrr-live-publish.yml/runs?branch=main&per_page=100&created=2026-12-05T02%3A48%3A00Z..2026-12-17T04%3A48%3A00Z' > /tmp/hrrr-runs.json
 python -m tools.hrrr_cadence_audit --runs /tmp/hrrr-runs.json --start 2026-12-05T02:48:00Z --end 2026-12-17T04:48:00Z --out reports/hrrr-cadence.json
 ```
-Use an API date filter for longer history, ensure pagination completeness (GitHub search caps apply), and select a closed measurement interval. The audit counts only complete :48-to-:48 windows; a completion outside its own start window is not a same-window success. No successful job can fill multiple windows. Reruns and source readiness need separate accounting; updated_at is a completion proxy, not a public timestamp.
+Always capture the full closed interval for the publisher workflow and main, without restricting event or status. The CLI rejects missing rows, duplicate IDs, inconsistent page counts and captures at the 1,000-result search ceiling. Shorten the capture interval if capped. Matching the page counts does not prove the original API filters were correct; retain the query alongside the capture. The audit counts only complete :48-to-:48 windows; a completion outside its own start window is not a same-window success. No successful job can fill multiple windows. Reruns and source readiness need separate accounting; updated_at is a completion proxy, not a public timestamp.
 
 Seven-day trial: target >=95% of eligible refresh windows served, independently verified public asset hashes/valid age, no silent stale data. Measure source readiness and actual publication timestamp separately, document missing observations, duplicate runs and failures. Do not infer public availability from workflow success. A trial that misses windows remains a failed or incomplete reliability gate.
 

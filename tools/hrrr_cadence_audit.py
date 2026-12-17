@@ -24,6 +24,40 @@ def floor_slot(dt):
 def stamp(dt):
     return dt.isoformat(timespec="seconds").replace("+00:00","Z")
 
+def checked_pages(raw):
+    """Reject incomplete API pagination, not merely duplicate selected rows.
+
+    Counts describe the supplied query only; the operator must capture the
+    publisher workflow, main, all events/statuses, and the full audit interval.
+    """
+    pages = raw if isinstance(raw, list) else [raw]
+    if not pages:
+        raise ValueError("At least one GitHub workflow-runs page is required")
+    expected = None
+    rows = []
+    seen = set()
+    for page in pages:
+        if not isinstance(page, dict) or not isinstance(page.get("workflow_runs"), list):
+            raise ValueError("Malformed GitHub workflow-runs page")
+        total = page.get("total_count")
+        if type(total) is not int or not 0 <= total < 1000:
+            raise ValueError("Invalid count or GitHub search cap reached; split the capture")
+        if expected is None:
+            expected = total
+        if total != expected:
+            raise ValueError("GitHub page counts changed; capture a stable closed interval")
+        for row in page["workflow_runs"]:
+            if not isinstance(row, dict) or type(row.get("id")) is not int or row["id"] <= 0:
+                raise ValueError("GitHub workflow run must have a positive integer ID")
+            if row["id"] in seen:
+                raise ValueError("Duplicate run ID across captured rows")
+            seen.add(row["id"])
+            rows.append(row)
+    if len(rows) != expected:
+        raise ValueError(f"Incomplete capture: received {len(rows)} of {expected} GitHub runs")
+    return rows
+
+
 def audit(runs, start, end):
     if end<=start or end-start>timedelta(days=31):
         raise ValueError("Use a positive interval no longer than 31 days")
@@ -67,9 +101,10 @@ def main():
     p.add_argument("--out",type=Path,required=True)
     a=p.parse_args()
     raw=json.loads(a.runs.read_text())
-    pages=raw if isinstance(raw,list) else [raw]
-    rows=[r for page in pages for r in page["workflow_runs"]]
+    rows=checked_pages(raw)
     result=audit(rows,utc(a.start),utc(a.end))
+    result["historyCompleteness"]={"apiPageCountsMatched":True,"uniqueRunCount":len(rows),
+                                  "queryScopeVerified":False}
     a.out.parent.mkdir(parents=True,exist_ok=True)
     a.out.write_text(json.dumps(result,indent=2)+"\n")
     print(json.dumps({k:v for k,v in result.items() if k!="slots"},indent=2))

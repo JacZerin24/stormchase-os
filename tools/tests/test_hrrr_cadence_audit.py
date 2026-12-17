@@ -1,5 +1,5 @@
 import unittest
-from tools.hrrr_cadence_audit import audit,utc
+from tools.hrrr_cadence_audit import audit,checked_pages,utc
 
 def at(s): return utc("2026-12-16T"+s+"Z")
 def run(i,created,finished,status="completed",conclusion="success",branch="main"):
@@ -29,5 +29,33 @@ class CadenceTests(unittest.TestCase):
     def test_no_complete_windows(self):
         r=audit([],at("10:49:00"),at("11:00:00"))
         self.assertIsNone(r["sameWindowSuccessFraction"])
+
+class CaptureTests(unittest.TestCase):
+    def test_multiple_pages_reconcile_count(self):
+        self.assertEqual(checked_pages([
+            {"total_count":2,"workflow_runs":[{"id":1}]},
+            {"total_count":2,"workflow_runs":[{"id":2}]},
+        ]), [{"id":1},{"id":2}])
+
+    def test_complete_empty_result_is_valid(self):
+        self.assertEqual(checked_pages({"total_count":0,"workflow_runs":[]}), [])
+
+    def test_missing_page_does_not_turn_into_missed_windows(self):
+        with self.assertRaisesRegex(ValueError, "Incomplete capture"):
+            checked_pages({"total_count":2,"workflow_runs":[{"id":1}]})
+
+    def test_count_drift_and_search_cap_rejected(self):
+        with self.assertRaisesRegex(ValueError, "counts changed"):
+            checked_pages([{"total_count":1,"workflow_runs":[{"id":1}]},
+                           {"total_count":2,"workflow_runs":[{"id":2}]}])
+        with self.assertRaisesRegex(ValueError, "search cap"):
+            checked_pages({"total_count":1000,"workflow_runs":[]})
+
+    def test_duplicate_or_malformed_id_rejected_before_filtering(self):
+        row={"id":1,"head_branch":"feature"}
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            checked_pages({"total_count":2,"workflow_runs":[row,row]})
+        with self.assertRaisesRegex(ValueError, "positive integer ID"):
+            checked_pages({"total_count":1,"workflow_runs":[{"id":True}]})
 
 if __name__=="__main__": unittest.main()
