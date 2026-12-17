@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import datetime,timezone
 from hashlib import sha256
 from pathlib import Path
-from urllib.request import Request,urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.parse import urljoin
 from urllib.error import HTTPError, URLError
 import argparse
@@ -21,17 +21,22 @@ MAX_BYTES=2_000_000
 UA="StormChaseOS/0.2 public model delivery QA (github.com/JacZerin24/stormchase-os)"
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("Unexpected redirect for public HRRR asset")
+
+
 def read(path:str)->tuple[bytes,dict]:
     if not re.fullmatch(r"[a-zA-Z0-9_./-]+",path) or ".." in path:
         raise ValueError("Untrusted relative public asset path")
     url=urljoin(ORIGIN,PREFIX+path)
     if not url.startswith(ORIGIN+PREFIX):
         raise ValueError("Source URL escapes audited model path")
-    with urlopen(Request(url,headers={"User-Agent":UA,"Accept":"application/json,image/png,image/tiff","Cache-Control":"no-cache"}),timeout=20) as response:
+    with build_opener(NoRedirect()).open(Request(url,headers={"User-Agent":UA,"Accept":"application/json,image/png,image/tiff","Cache-Control":"no-cache"}),timeout=20) as response:
         buf=response.read(MAX_BYTES+1)
         metadata={"url":response.geturl(),"status":response.status,
                   "bytes":len(buf),"contentType":response.headers.get("Content-Type")}
-    if not metadata["url"].startswith(ORIGIN+PREFIX):
+    if metadata["url"] != url:
         raise ValueError("Unexpected asset redirect")
     if metadata["status"]!=200 or len(buf)>MAX_BYTES:
         raise ValueError("Model asset unavailable or over byte cap")
@@ -62,6 +67,7 @@ def check(now: datetime | None = None)->dict:
     records=latest.get("snapshots",[])
     if not isinstance(records,list) or not 1<=len(records)<=6:
         raise ValueError("Public catalog has no verified model snapshots")
+    catalog_updated = utc_time(latest["updatedAt"])
     files=[latest_response]
     seen = set()
     prior = None
@@ -86,6 +92,18 @@ def check(now: datetime | None = None)->dict:
            candidate.get("validAt")!=rec["validAt"] or \
            candidate.get("latestRunAt")!=rec["runAt"]:
             raise ValueError("Published source provenance inconsistent")
+        if (candidate.get("model") != "HRRR" or
+            candidate.get("forecastType") != "model_prediction_not_observation" or
+            candidate.get("field") != "2m_temperature" or
+            candidate.get("crs") != "EPSG:4326" or
+            candidate.get("bounds") != [-103.0, 33.0, -94.0, 39.4]):
+            raise ValueError("Unexpected public model, forecast field or geographic contract")
+        observed = utc_time(candidate["sourceIndexObservedAt"])
+        generated = utc_time(candidate["generatedAt"])
+        if not run_at <= observed <= generated <= catalog_updated:
+            raise ValueError("Publication source and generation timestamps out of order")
+        if candidate["sourceIndexObservedAt"] != rec["sourceObservedAt"]:
+            raise ValueError("Catalog and immutable manifest source observation mismatch")
         images = candidate["images"]
         if not isinstance(images, list) or len(images) != 2:
             raise ValueError("Missing or extra forecast cycles")
@@ -93,7 +111,8 @@ def check(now: datetime | None = None)->dict:
             if (entry.get("key") != key or entry["file"] != key+".png" or
                 entry["cog"] != key+".tif" or entry.get("leadHours") != lead or
                 entry.get("validAt") != rec["validAt"] or entry.get("units") != "K" or
-                (valid_at-utc_time(entry["runAt"])).total_seconds() != lead*3600):
+                (valid_at-utc_time(entry["runAt"])).total_seconds() != lead*3600 or
+                not re.fullmatch(r"[0-9a-f]{64}", entry["sourceSha256"])):
                 raise ValueError("Unexpected product path")
             for name,hashname in ((entry["file"],"sha256"),(entry["cog"],"cogSha256")):
                 raw,resp=read("runs/"+ident+"/"+name)
