@@ -9,10 +9,10 @@ A map-first severe-weather intelligence and storm-chasing decision-support platf
 - One **historical October 27, 2026 HRRR research case**: real NOAA 2-m temperature from 12Z f06 and 15Z f03, both valid 18Z; small Plains-domain geographic images, COGs and newer-minus-older forecast comparison. Map layer is labeled archived/not current.
 - A second **historical NOAA HRRR convective case** (17Z initialization, 20Z forecast valid) includes simulated composite reflectivity, 500-hPa height, 700-hPa temperature, surface-based CAPE, 0–1 km model SRH, hourly 2–5 km UH and a three-hour UH **swath**, each as an explicitly archived and provenance-checked map. The UH swath is not a tracked storm trajectory.
 - Verified GitHub Pages delivery (HTTP 200 and SHA-256 integrity), real NOAA source checks and desktop/mobile Chromium local-browser QA.
-- Behind the scenes: **hourly index-only HRRR availability checks** and a **separate five-day observation-history branch**, plus a manually dispatched, research-only near-current HRRR two-run GRIB-to-raster staging pipeline. Neither automatically publishes current HRRR fields to the map.
+- Behind the scenes: best-effort hourly HRRR index monitoring, a five-day observation ledger, and automated research-beta regional 2-m temperature publication from real two-cycle GRIB data. Public freshness and SHA-256 checks exist; the December 16 audit found median publisher intervals of 11.32 hours despite hourly configuration. Stale overlays remain hidden. Reliability is not established.
 - SPC probability/conditional-intensity layers remain research-only (schema surveyed), not public hazard maps. RAP source inventory has a verified NOMADS field index; RAP GRIB content and grid remain unvalidated.
 
-No calibrated chase-target probabilities, automated routing, live model-data publication service, production soundings, radar/MRMS or independent model forecast skill validation are claimed.
+No calibrated chase-target probabilities, automated routing, dependable operational model-data service, production soundings, radar/MRMS or independent model forecast skill validation are claimed.
 
 ## Run locally
 
@@ -31,6 +31,7 @@ The locked Vite development server prints the local address. A web browser with 
 
 ## Project reference documents
 
+- [Master product vision and recovery plan](docs/MASTER_PLAN.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap and prioritized feature inventory](docs/ROADMAP.md)
 - [Scientific research and verification](docs/RESEARCH.md)

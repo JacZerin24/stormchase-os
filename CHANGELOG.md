@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — SC-R01 reliability recovery
+
+- Proposed structured public HRRR freshness/HTTP/integrity diagnostics, stricter two-cycle catalog checks and regression tests; missing-value PNG conversion cleanup.
+- Reconcile the research-beta publishing status and record the long-term product and recovery gates. No claim of restored hourly scheduling or production deployment.
+
 ## 2026-10-27 — Severe convection and upper-air HRRR expansion
 
 - Verified **69/69 actual NODD HRRR wrfsfc GRIB field+level+forecast-interval identifiers** for one 17Z f02 cycle. Registry spans upper-level winds and height/temperature, surface/mixed/most-unstable CAPE/CIN, SRH and shear components, simulated convective morphology, hourly UH, updrafts/hail, moisture, and accumulation-aware precipitation. This is an inventory verification, not proof all were decoded.

@@ -58,6 +58,19 @@ class RetentionAndRollbackTests(unittest.TestCase):
             self.assertEqual(current["snapshots"][0]["validAt"],"2026-10-27T18:00:00Z")
             self.assertFalse((cache/"runs"/"20261027T12Z").exists())
             self.assertEqual(len(verify(cache)["snapshots"]),6)
+    def test_same_snapshot_keeps_original_source_observation(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp);cache=root/"cache";cache.mkdir()
+            valid=datetime(2026,10,27,21,tzinfo=timezone.utc)
+            folder,original=synthetic(root,valid)
+            with patch("pipelines.hrrr_pages_cache.checked_candidate",return_value=original):
+                update(cache,folder,valid)
+            later={**original,"sourceIndexObservedAt":"2026-10-27T21:03:00Z"}
+            with patch("pipelines.hrrr_pages_cache.checked_candidate",return_value=later):
+                result=update(cache,folder,valid+timedelta(minutes=4))
+            self.assertEqual(result["snapshots"][0]["sourceObservedAt"], original["sourceIndexObservedAt"])
+            self.assertEqual(verify(cache),result)
+
     def test_older_publication_and_revision_cannot_replace_latest(self):
         with TemporaryDirectory() as tmp:
             root=Path(tmp);cache=root/"cache";cache.mkdir()

@@ -73,8 +73,10 @@ def update(cache:Path,source:Path,now:datetime)->dict:
         # Idempotence: never rewrite an immutable forecast snapshot; even if
         # a provider later revises files, do not silently mutate a past result.
         old=json.loads((target/"candidate.json").read_text())
-        if old["validAt"]!=q["validAt"] or old["images"]!=q["images"]:
+        if any(old[field] != q[field] for field in ("validAt", "latestRunAt", "images", "difference")):
             raise ValueError("Immutable model forecast collision/revision")
+        # Rechecking the source must not relabel the immutable snapshot.
+        q = old
     else:
         target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copytree(source,target)

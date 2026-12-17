@@ -29,6 +29,15 @@ class SpatialQATests(unittest.TestCase):
         rgba=png_rgba(data,"temperature")
         self.assertEqual(int(rgba[0,0,3]),185)
         self.assertEqual(int(rgba[0,1,3]),0)
+    def test_nonfinite_pixels_have_no_cast_warning(self):
+        import warnings
+        data=np.array([[270.0,np.nan,np.inf,-np.inf]],dtype=np.float32)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error",RuntimeWarning)
+            for kind in ("temperature","trend"):
+                rgba=png_rgba(data,kind)
+                np.testing.assert_array_equal(rgba[0,1:,:],0)
+                self.assertEqual(int(rgba[0,0,3]),185)
     def test_delta_uses_actual_zero_change_neutral(self):
         rgba=png_rgba(np.array([[0.0,1.0]],dtype=np.float32),"trend")
         self.assertTrue(np.all(rgba[0,0,:3]==np.array([236,233,226])))

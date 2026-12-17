@@ -2,6 +2,9 @@ name: Deploy Pages
 on:
   push:
     branches: [main]
+    # Backend/docs-only changes must not initiate an unnecessary competing
+    # Pages deploy. The model publisher owns its own publication trigger.
+    paths: ['web/**']
   workflow_dispatch:
 permissions:
   contents: read

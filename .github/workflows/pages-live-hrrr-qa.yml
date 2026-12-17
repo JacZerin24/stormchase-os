@@ -26,7 +26,12 @@ jobs:
         with:
           python-version: '3.12'
       - name: Read actual Pages model catalog and verify all public HRRR asset hashes
-        run: python -m tools.pages_live_hrrr_probe --out reports/live-hrrr-public-qa.json
+        env:
+          TRIGGER: ${{ github.event_name }}
+        run: |
+          args=()
+          if [ "$TRIGGER" = workflow_run ]; then args+=(--after-publish); fi
+          python -m tools.pages_live_hrrr_probe --out reports/live-hrrr-public-qa.json "${args[@]}"
       - name: Preserve real HTTP evidence even when site fails
         if: always()
         uses: actions/upload-artifact@v4

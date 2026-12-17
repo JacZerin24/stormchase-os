@@ -1,9 +1,13 @@
 # Feature Inventory and Roadmap
 
+## December 16 recovery priority (SC-R01)
+
+See [Master product vision and recovery plan](MASTER_PLAN.md). The regional temperature publisher is deployed, but observed execution cadence is unreliable. Stabilize and measure publication before expanding fields; preserve strict freshness and scientific gates. Older milestone text below records the original development sequence and is not a current service guarantee.
+
 ## Phase 1 — Near-current HRRR publishing (research beta, October 2026)
 
 - A **source-qualified regional pilot** now has a reviewable hourly publishing workflow, reusable NOAA GRIB2 two-run staging, validated output content hashes, an immutable six-valid-hour cache carried as short-lived Actions artifacts, and a client-side current-model panel with UTC run/valid-time selection, a previous-cycle comparison and explicit stale/unavailable display. The initial field is **2-m temperature**. This is intentionally narrower than the 69 HRRR fields available in the source catalog.
-- Backend gates include real NOAA GRIB cycle/forecast validity, fixed spatial region, native GRIB missing-value checks, geolocation reference pixel checks, reproducible COG/PNG hashes, cache retention/size caps and fail-closed deployment. One successful feature-branch source test and desktop/mobile Chromium browser QA establish the engineering pipeline; **successful production publishing must be confirmed on main after merging this work**.
+- Backend gates include real NOAA GRIB cycle/forecast validity, fixed spatial region, native GRIB missing-value checks, geolocation reference pixel checks, reproducible COG/PNG hashes, cache retention/size caps and fail-closed deployment. One successful feature-branch source test and desktop/mobile Chromium browser QA establish the engineering pipeline; **production publishing has passed public delivery checks, but cadence is unreliable**.
 - Source and process times are separate, GitHub Actions scheduling is best effort, and neither this nor the historic convective model viewer is an official warning/observational product or independently forecast-skill verified. On missed updates the client hides stale model overlays instead of presenting them as current.
 - **Next releases:** migrate from the temporary regional temperature pilot to verified simulated reflectivity/other convective and upper-air fields, additional forecast valid hours, vector/contour plots, true UH forecast-object tracking, independent numerical/bitmap validation and affordable scalable hosting.
 

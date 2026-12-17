@@ -1,0 +1,14 @@
+name = "stormchase-os-hrrr-fallback"
+main = "worker.mjs"
+compatibility_date = "2026-12-16"
+workers_dev = false
+preview_urls = false
+
+[vars]
+ENABLE_DISPATCH = "false"
+
+[triggers]
+crons = ["58 * * * *", "18 * * * *"]
+
+[observability]
+enabled = true
