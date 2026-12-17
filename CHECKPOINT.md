@@ -26,3 +26,9 @@
 - All four exact-head CI workflows passed on cadence commit `3ed694ef5efe4f9542fd1b2d7e91677bd6dcae56`, including [cadence CI](https://github.com/JacZerin24/stormchase-os/actions/runs/50011514640).
 - SC-R01C separate stacked draft: offline provider-neutral monotonic pointer contract, content-addressed readback, and a proposed ADR comparing Pages, R2 and S3. Six new offline tests; 33 selected Python tests passed together. No provider selected for production, no cloud account change, no deployment. The adapter, browser and scientific linkage are not verified; see `docs/ADR-0001-WEATHER-PUBLICATION.md`.
 - Next: verify the stacked draft's CI; add independent observation classification for the seven-day gate without positing missing samples as upstream downtime.
+
+### 12:30 UTC scheduled checkpoint
+
+- SC-R01C original draft [#32](https://github.com/JacZerin24/stormchase-os/pull/32) head `f95a7f85e6ff3e2b5cc457cc50462461121d3ff1` passed [model CI](https://github.com/JacZerin24/stormchase-os/actions/runs/50032742168) and [Web CI](https://github.com/JacZerin24/stormchase-os/actions/runs/50032742290).
+- SC-R01D added the offline public-window scorer and proposed trial protocol. New tests cover missing probes, older-but-fresh catalogs, unverified results, failure semantics, duplicate/late observations and synthetic seven-day coverage. 39 selected Python tests passed locally (six additional tests). No live observer was activated; no uptime or reliability-gate success was established.
+- No change to production, paid resources, accounts or credentials. Next: review drafts with exact-head CI; resolve scientific payload linkage and idempotence in the publication prototype; then approve an independent bounded observation design before starting any live trial. Keep fallback dispatch disabled.

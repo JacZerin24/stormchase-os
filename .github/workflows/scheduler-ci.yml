@@ -1,10 +1,10 @@
 name: Scheduler and cadence contract tests
 on:
   pull_request:
-    paths: ['infra/scheduler/**', 'tools/hrrr_cadence_audit.py', 'tools/tests/test_hrrr_cadence_audit.py', '.github/workflows/scheduler-ci.yml']
+    paths: ['infra/scheduler/**', 'tools/hrrr_cadence_audit.py', 'tools/tests/test_hrrr_cadence_audit.py', 'tools/hrrr_public_reliability.py', 'tools/tests/test_hrrr_public_reliability.py', '.github/workflows/scheduler-ci.yml']
   push:
     branches: [main]
-    paths: ['infra/scheduler/**', 'tools/hrrr_cadence_audit.py', 'tools/tests/test_hrrr_cadence_audit.py', '.github/workflows/scheduler-ci.yml']
+    paths: ['infra/scheduler/**', 'tools/hrrr_cadence_audit.py', 'tools/tests/test_hrrr_cadence_audit.py', 'tools/hrrr_public_reliability.py', 'tools/tests/test_hrrr_public_reliability.py', '.github/workflows/scheduler-ci.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,4 +20,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: node --test infra/scheduler/worker.test.mjs
-      - run: python -m unittest tools.tests.test_hrrr_cadence_audit -v
+      - run: python -m unittest tools.tests.test_hrrr_cadence_audit tools.tests.test_hrrr_public_reliability -v
