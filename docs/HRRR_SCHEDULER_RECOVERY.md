@@ -1,0 +1,42 @@
+# SC-R01B — Independent scheduler candidate and cadence measurement
+
+Status: offline implementation; not deployed or an uptime promise. Related issue #31 and draft PR #30.
+
+## Measured baseline
+
+The December 16/17 audit of the newest 100 repository runs (excluding incomplete outer windows) covered 290 complete UTC publisher slots from 2026-12-05 02:48 to 2026-12-17 04:48. 24 slots had a run created and successfully completed within the same slot (8.28%). 266 had no run created. These are execution metrics from the bounded retrieved history, not independently measured public service uptime. No upstream-unavailable windows were excluded. The actual production pipeline and QA must be measured independently.
+
+## Proposed trial
+
+Cloudflare Workers scheduled handler, no exposed HTTP route. GitHub native cron remains at :48 UTC. Candidate fallback checks :58 and :18 (the latter checks the preceding :48 slot). Existing main publisher run success or active work suppresses dispatch; one recorded manual dispatch suppresses repeat in same slot. Expired trigger does not backfill. Unknown/malformed API results fail closed. No automatic POST retry after ambiguity. Existing GitHub workflow concurrency serializes executions, but REST listing is not an atomic lock; duplicate dispatch remains possible if native cron races or API visibility lags. No claim of exactly-once dispatch. Trial must quantify duplicates, latency and missed slots.
+
+Reference:
+- https://developers.cloudflare.com/workers/configuration/cron-triggers/
+- https://developers.cloudflare.com/workers/platform/limits/
+- https://docs.github.com/en/rest/actions/workflows
+- https://docs.github.com/en/rest/actions/workflow-runs
+
+48 scheduled checks/day, at most 2 GitHub API calls/check. Workers Free plan has a 10 ms CPU cap for cron; benchmark actual execution against that limit. No paid plan is required by this design but free-tier feasibility is not proven, and account quotas/terms can change. GitHub workflow compute and asset hosting costs are separate. No paid services or account changes authorized by this document.
+
+## Setup (owner action required; not performed)
+
+1. Review/merge relevant tested code. Use existing or new Cloudflare account on a free plan only after verifying terms and limits. Install a reviewed pinned Wrangler version locally, authenticate to your own account; do not send credentials through chat or commit them.
+2. In GitHub create a short-expiry fine-grained token restricted to this repository. Actions read is sufficient for dry-run; Actions write is required to dispatch, with broader workflow privileges than this code uses. Store it as the Worker secret GITHUB_TOKEN. Never print token or commit it. Restrict repository access and revoke on rollback. 
+3. From infra/scheduler, deploy the Worker with ENABLE_DISPATCH=false and verify scheduled logs; use wrangler secret put GITHUB_TOKEN (interactive prompt) in the same project. Deployment may initially fail checks until secret exists; configure before enabling triggers if using dashboard. No public route.
+4. Verify dry-run decisions and CPU usage for at least 24 hours; confirm main workflow and branch identity. Only after review set ENABLE_DISPATCH=true in config and redeploy with properly scoped secret. Inspect accepted dispatch IDs in GitHub, duplicate frequency and public QA. API acceptance is not publication.
+5. If errors/duplicates/limits occur, set ENABLE_DISPATCH=false, remove cron triggers (crons=[]), redeploy, and revoke token if discontinuing. Native GitHub cron remains best-effort. Do not relax freshness or integrity limits.
+
+## Repeatable measurement
+
+Run with authenticated gh CLI; obtain complete paginated workflow history for the interval, including every event on main:
+```bash
+gh api --paginate --slurp 'repos/JacZerin24/stormchase-os/actions/workflows/hrrr-live-publish.yml/runs?branch=main&per_page=100' > /tmp/hrrr-runs.json
+python -m tools.hrrr_cadence_audit --runs /tmp/hrrr-runs.json --start 2026-12-05T02:48:00Z --end 2026-12-17T04:48:00Z --out reports/hrrr-cadence.json
+```
+Use an API date filter for longer history, ensure pagination completeness (GitHub search caps apply), and select a closed measurement interval. The audit counts only complete :48-to-:48 windows; a completion outside its own start window is not a same-window success. No successful job can fill multiple windows. Reruns and source readiness need separate accounting; updated_at is a completion proxy, not a public timestamp.
+
+Seven-day trial: target >=95% of eligible refresh windows served, independently verified public asset hashes/valid age, no silent stale data. Measure source readiness and actual publication timestamp separately, document missing observations, duplicate runs and failures. Do not infer public availability from workflow success. A trial that misses windows remains a failed or incomplete reliability gate.
+
+## Remaining work
+
+Implement stronger workflow-level duplicate suppression and deployment monotonicity (separate PR); investigate direct object storage and CDN, keeping web code deploys independent of data. External monitoring must eventually be independent of both scheduling systems.

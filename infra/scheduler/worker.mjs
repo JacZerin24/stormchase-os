@@ -1,0 +1,64 @@
+// Research-beta fallback dispatcher. No inbound HTTP route, no NOAA requests.
+// Dry-run unless explicitly enabled. GitHub's existing workflow concurrency
+// serializes publisher runs; REST listing is not an atomic distributed lock.
+const endpoint = "https://api.github.com/repos/JacZerin24/stormchase-os/actions/workflows/hrrr-live-publish.yml";
+const HOUR = 3600000;
+const OFFSET = 48 * 60000;
+const slotAt = ms => Math.floor((ms - OFFSET) / HOUR) * HOUR + OFFSET;
+const stamp = ms => new Date(ms).toISOString();
+const events = new Set(["schedule", "workflow_dispatch", "push"]);
+
+export function decide(runs, scheduledTime, now) {
+  if (!Number.isFinite(scheduledTime) || !Number.isFinite(now)) throw Error("Invalid clock");
+  const slot = slotAt(scheduledTime);
+  const evidence = {slot: stamp(slot), scheduledAt: stamp(scheduledTime), checkedAt: stamp(now)};
+  if (scheduledTime > now + 60000 || slotAt(now) !== slot) return {...evidence, action:"skip_expired_trigger"};
+  if (!Array.isArray(runs)) throw Error("Invalid run list");
+  const main = runs.filter(r => r.head_branch === "main" && events.has(r.event));
+  for (const r of main) {
+    if (!Number.isFinite(Date.parse(r.created_at)) || typeof r.status !== "string") throw Error("Malformed run evidence");
+  }
+  const active = main.find(r => r.status !== "completed");
+  if (active) return {...evidence, action:"skip_active", runId:active.id};
+  const current = main.filter(r => Date.parse(r.created_at) >= slot && Date.parse(r.created_at) < slot + HOUR);
+  const done = current.find(r => r.conclusion === "success");
+  if (done) return {...evidence, action:"skip_success", runId:done.id};
+  // A failed dispatch is not retried automatically within this slot.
+  // A native scheduled failure can receive one fallback dispatch.
+  const dispatched = current.find(r => r.event === "workflow_dispatch");
+  if (dispatched) return {...evidence, action:"skip_already_dispatched", runId:dispatched.id};
+  return {...evidence, action:"dispatch_candidate"};
+}
+
+export async function tick({scheduledTime, now=Date.now(), env, request=fetch}) {
+  if (!env.GITHUB_TOKEN) throw Error("Missing repository-scoped GitHub token");
+  const headers = {"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json",
+                   "X-GitHub-Api-Version":"2026-03-10","User-Agent":"StormChaseOS-scheduler"};
+  const response = await request(endpoint+"/runs?branch=main&per_page=20", {headers, redirect:"error"});
+  if (!response.ok) throw Error("GitHub run-list HTTP "+response.status);
+  const body = await response.json();
+  if (!Array.isArray(body.workflow_runs) || body.workflow_runs.length > 20 ||
+      typeof body.total_count !== "number") throw Error("Invalid GitHub run-list response");
+  // Twenty newest runs suffice only when we have crossed the slot boundary.
+  // If the page is saturated with current runs, fail closed.
+  if (body.total_count > body.workflow_runs.length &&
+      !body.workflow_runs.some(r => Date.parse(r.created_at) < slotAt(scheduledTime))) {
+    throw Error("Run listing truncated within target window");
+  }
+  const decision = decide(body.workflow_runs, scheduledTime, now);
+  if (decision.action !== "dispatch_candidate") return decision;
+  if (env.ENABLE_DISPATCH !== "true") return {...decision, action:"dry_run_would_dispatch"};
+  // No blind POST retry: a timeout can occur after GitHub accepted the request.
+  // The next scheduled invocation rechecks recorded runs.
+  const result = await request(endpoint+"/dispatches", {method:"POST",
+    headers:{...headers,"Content-Type":"application/json"},redirect:"error",
+    body:JSON.stringify({ref:"main"})});
+  if (result.status !== 204 && result.status !== 200) throw Error("GitHub dispatch HTTP "+result.status);
+  return {...decision, action:"dispatch_accepted", httpStatus:result.status};
+}
+export default {
+  async scheduled(controller, env) {
+    const result = await tick({scheduledTime:controller.scheduledTime,env});
+    console.log(JSON.stringify(result));
+  }
+};
