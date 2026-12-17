@@ -52,7 +52,12 @@ jobs:
           git add data/hrrr-inventory-state.json
           if ! git diff --cached --quiet; then
             git commit -m "data(telemetry): record latest observed HRRR inventory"
-            git push origin HEAD:refs/heads/telemetry/hrrr-inventory
+            # Retry the same non-force update; a divergent remote still fails closed.
+            for attempt in 1 2 3; do
+              if git push origin HEAD:refs/heads/telemetry/hrrr-inventory; then break; fi
+              if [ "$attempt" = 3 ]; then exit 1; fi
+              sleep $((attempt * 5))
+            done
           fi
       - name: Save timestamped evidence without repo/page writes
         if: always()

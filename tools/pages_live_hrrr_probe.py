@@ -9,6 +9,7 @@ from hashlib import sha256
 from pathlib import Path
 from urllib.request import Request,urlopen
 from urllib.parse import urljoin
+from urllib.error import HTTPError, URLError
 import argparse
 import json
 import re
@@ -26,16 +27,34 @@ def read(path:str)->tuple[bytes,dict]:
     url=urljoin(ORIGIN,PREFIX+path)
     if not url.startswith(ORIGIN+PREFIX):
         raise ValueError("Source URL escapes audited model path")
-    with urlopen(Request(url,headers={"User-Agent":UA,"Accept":"application/json,image/png,image/tiff"}),timeout=20) as response:
+    with urlopen(Request(url,headers={"User-Agent":UA,"Accept":"application/json,image/png,image/tiff","Cache-Control":"no-cache"}),timeout=20) as response:
         buf=response.read(MAX_BYTES+1)
         metadata={"url":response.geturl(),"status":response.status,
                   "bytes":len(buf),"contentType":response.headers.get("Content-Type")}
+    if not metadata["url"].startswith(ORIGIN+PREFIX):
+        raise ValueError("Unexpected asset redirect")
     if metadata["status"]!=200 or len(buf)>MAX_BYTES:
         raise ValueError("Model asset unavailable or over byte cap")
     return buf,metadata
 
 
-def check()->dict:
+class ProbeFailure(ValueError):
+    def __init__(self, kind: str, message: str, evidence: dict | None = None):
+        super().__init__(message)
+        self.kind = kind
+        self.evidence = evidence or {}
+
+
+def utc_time(value: str) -> datetime:
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", value):
+        raise ValueError("Expected UTC timestamp")
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def check(now: datetime | None = None)->dict:
+    actual = now if now is not None else datetime.now(timezone.utc)
+    if actual.tzinfo is None or actual.utcoffset().total_seconds() != 0:
+        raise ValueError("UTC clock required")
     latest_raw,latest_response=read("latest.json")
     latest=json.loads(latest_raw)
     if latest.get("schema")!="stormchase-hrrr-pages-catalog/1" or latest.get("forecastSkillVerified") is not False:
@@ -43,12 +62,19 @@ def check()->dict:
     records=latest.get("snapshots",[])
     if not isinstance(records,list) or not 1<=len(records)<=6:
         raise ValueError("Public catalog has no verified model snapshots")
-    actual=datetime.now(timezone.utc)
     files=[latest_response]
+    seen = set()
+    prior = None
     for rec in records:
         ident=rec["id"]
         if not re.fullmatch(r"\d{8}T\d\dZ",ident):
             raise ValueError("Malformed snapshot id")
+        valid_at = utc_time(rec["validAt"])
+        run_at = utc_time(rec["runAt"])
+        if ident != valid_at.strftime("%Y%m%dT%HZ") or valid_at.minute or valid_at.second or ident in seen or (prior is not None and valid_at >= prior) or (valid_at-run_at).total_seconds() != 7200:
+            raise ValueError("Public catalog snapshot order, identity or run/valid time invalid")
+        seen.add(ident)
+        prior = valid_at
         if rec["manifest"]!=f"runs/{ident}/candidate.json":
             raise ValueError("Manifest URL mismatch")
         body,info=read(rec["manifest"])
@@ -60,54 +86,84 @@ def check()->dict:
            candidate.get("validAt")!=rec["validAt"] or \
            candidate.get("latestRunAt")!=rec["runAt"]:
             raise ValueError("Published source provenance inconsistent")
-        for entry in candidate["images"]:
-            if entry["file"] not in ("older.png","newer.png") or \
-               entry["cog"] not in ("older.tif","newer.tif"):
+        images = candidate["images"]
+        if not isinstance(images, list) or len(images) != 2:
+            raise ValueError("Missing or extra forecast cycles")
+        for entry, key, lead in zip(images, ("older", "newer"), (3, 2)):
+            if (entry.get("key") != key or entry["file"] != key+".png" or
+                entry["cog"] != key+".tif" or entry.get("leadHours") != lead or
+                entry.get("validAt") != rec["validAt"] or entry.get("units") != "K" or
+                (valid_at-utc_time(entry["runAt"])).total_seconds() != lead*3600):
                 raise ValueError("Unexpected product path")
             for name,hashname in ((entry["file"],"sha256"),(entry["cog"],"cogSha256")):
                 raw,resp=read("runs/"+ident+"/"+name)
                 if sha256(raw).hexdigest()!=entry[hashname]:
-                    raise ValueError("Production image/COG SHA mismatch")
+                    raise ProbeFailure("integrity_mismatch", "Production image/COG SHA mismatch", {"asset": resp})
                 files.append(resp)
         diff=candidate["difference"]
         if diff["file"]!="difference.png":
             raise ValueError("Unreviewed difference field")
         raw,resp=read("runs/"+ident+"/difference.png")
         if sha256(raw).hexdigest()!=diff["sha256"]:
-            raise ValueError("Forecast difference content changed")
+            raise ProbeFailure("integrity_mismatch", "Forecast difference content changed", {"asset": resp})
         files.append(resp)
-    valid=datetime.fromisoformat(records[0]["validAt"].replace("Z","+00:00"))
+    valid=utc_time(records[0]["validAt"])
     lag=(actual-valid).total_seconds()/3600
-    if lag>3 or lag< -1:
-        raise ValueError("Newest public forecast is stale or excessively future dated")
-    return {
-        "result":"public_HTTP200_and_content_hash_verified",
+    evidence = {
         "checkedAt":actual.isoformat(timespec="seconds").replace("+00:00","Z"),
         "scope":"published model integrity and times; not independent forecast verification",
         "latestValidAt":records[0]["validAt"],"latestRunAt":records[0]["runAt"],
+        "catalogUpdatedAt":latest.get("updatedAt"),
+        "latestSourceObservedAt":records[0].get("sourceObservedAt"),
         "validHourAge":round(lag,3),"snapshotCount":len(records),
-        "files":files,
+        "files":files, "assetIntegrityVerified": True,
     }
+    if lag > 3:
+        raise ProbeFailure("stale_forecast", "Newest public forecast exceeds three-hour valid-age limit", evidence)
+    if lag < -1:
+        raise ProbeFailure("future_invalid", "Newest public forecast exceeds one-hour future-valid limit", evidence)
+    return {"result":"public_HTTP200_and_content_hash_verified", **evidence}
+
+
+def audit(*, attempts: int = 4, allow_propagation_retry: bool = False, check_fn=check, sleep_fn=time.sleep) -> dict:
+    """Retry bounded transient delivery errors, never turn staleness into success."""
+    history = []
+    for attempt in range(1, attempts+1):
+        evidence = {}
+        try:
+            result = check_fn()
+            return {**result, "attempts": attempt, "priorFailures": history}
+        except ProbeFailure as exc:
+            kind, evidence = exc.kind, exc.evidence
+            retry = allow_propagation_retry and kind in ("stale_forecast", "integrity_mismatch")
+            error = str(exc)
+        except HTTPError as exc:
+            kind, error = "http_error", f"HTTP {exc.code}"
+            evidence = {"httpStatus": exc.code, "url": exc.url}
+            retry = exc.code in (404, 408, 429, 500, 502, 503, 504)
+        except (URLError, TimeoutError, ConnectionError) as exc:
+            kind, error, retry = "network_error", str(exc)[:180], True
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            kind, error, retry = "invalid_catalog_or_asset", f"{type(exc).__name__}: {str(exc)[:180]}", False
+        except Exception as exc:
+            kind, error, retry = "unexpected_error", f"{type(exc).__name__}: {str(exc)[:180]}", False
+        history.append({"attempt": attempt, "failureKind": kind, "error": error,
+                        "checkedAt": datetime.now(timezone.utc).isoformat()})
+        if not retry or attempt == attempts:
+            return {"result":"failed", "checkedAt":datetime.now(timezone.utc).isoformat(),
+                    "origin":ORIGIN, **evidence, "failureKind":kind, "error":error,
+                    "attempts":attempt, "priorFailures":history}
+        sleep_fn(10)
+    raise ValueError("attempts must be positive")
 
 
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--after-publish", action="store_true",
+                   help="Allow bounded retry of stale or mismatched assets immediately after deployment")
     args=p.parse_args()
-    # Pages CDN propagation can take time; transient 404 is not silently
-    # converted into success. Retry a bounded window then fail with evidence.
-    result=None
-    last_error=""
-    for attempt in range(4):
-        try:
-            result=check()
-            break
-        except Exception as exc:
-            last_error=f"{type(exc).__name__}: {str(exc)[:180]}"
-            if attempt<3:time.sleep(10)
-    if result is None:
-        result={"result":"failed","checkedAt":datetime.now(timezone.utc).isoformat(),
-                "error":last_error,"origin":ORIGIN}
+    result=audit(allow_propagation_retry=args.after_publish)
     args.out.parent.mkdir(parents=True,exist_ok=True)
     args.out.write_text(json.dumps(result,indent=2)+"\n")
     print(json.dumps(result,indent=2))

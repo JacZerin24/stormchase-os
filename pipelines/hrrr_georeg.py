@@ -196,7 +196,7 @@ def png_rgba(values:np.ndarray,kind:str)->np.ndarray:
     if kind=="temperature":
         f=(values.astype(np.float64)-273.15)*1.8+32
         c=np.column_stack([np.interp(f.ravel(),BREAKS_F,COLORS[:,i]) for i in range(3)])
-        rgb=np.clip(np.round(c),0,255).astype(np.uint8).reshape((*values.shape,3))
+        rgb=np.clip(np.round(np.where(valid.ravel()[:,None],c,0)),0,255).astype(np.uint8).reshape((*values.shape,3))
     elif kind=="trend":
         # Difference in Kelvin equals degree Celsius; Fahrenheit difference x1.8
         deltaF=np.asarray(values,dtype=np.float64)*1.8
@@ -204,7 +204,7 @@ def png_rgba(values:np.ndarray,kind:str)->np.ndarray:
         hues=np.array([[61,78,155],[83,127,193],[143,187,217],[213,228,239],
                        [236,233,226],[244,216,198],[223,155,127],[185,97,75],[129,55,70]],dtype=np.uint8)
         c=np.column_stack([np.interp(deltaF.ravel(),stops,hues[:,i]) for i in range(3)])
-        rgb=np.clip(np.round(c),0,255).astype(np.uint8).reshape((*values.shape,3))
+        rgb=np.clip(np.round(np.where(valid.ravel()[:,None],c,0)),0,255).astype(np.uint8).reshape((*values.shape,3))
     else:
         raise ValueError("Unknown overlay type")
     alpha=np.where(valid,185,0).astype(np.uint8)
