@@ -20,3 +20,9 @@
 - The four workflows on scheduler guard commit `f56c235a46f5f41eb5ed295cf2e0fd4047676820` succeeded, including [scheduler CI](https://github.com/JacZerin24/stormchase-os/actions/runs/49985053534) and [model CI](https://github.com/JacZerin24/stormchase-os/actions/runs/49985053517).
 - The cadence CLI now refuses incomplete or capped GitHub captures. All 11 cadence unit tests passed locally. A fresh read-only query scoped to the publisher workflow and main, with the full closed interval and no event or status filter, matched GitHub's total of 24 unique runs. Reproduced **24/290 (8.28%)** same-window successes and **266/290** windows with no run created in the returned workflow history. This does not establish public uptime, NOAA readiness, or why runs were missing.
 - No deployment or scheduling change. Next priority: SC-R01C, draft provider-neutral monotonic publication and compare optional storage without activating a provider. Keep PR #30 in draft and the external scheduler disabled.
+
+### 10:30 UTC scheduled checkpoint
+
+- All four exact-head CI workflows passed on cadence commit `3ed694ef5efe4f9542fd1b2d7e91677bd6dcae56`, including [cadence CI](https://github.com/JacZerin24/stormchase-os/actions/runs/50011514640).
+- SC-R01C separate stacked draft: offline provider-neutral monotonic pointer contract, content-addressed readback, and a proposed ADR comparing Pages, R2 and S3. Six new offline tests; 33 selected Python tests passed together. No provider selected for production, no cloud account change, no deployment. The adapter, browser and scientific linkage are not verified; see `docs/ADR-0001-WEATHER-PUBLICATION.md`.
+- Next: verify the stacked draft's CI; add independent observation classification for the seven-day gate without positing missing samples as upstream downtime.
