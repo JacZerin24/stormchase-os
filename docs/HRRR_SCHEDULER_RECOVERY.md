@@ -8,7 +8,7 @@ The December 16/17 audit of the newest 100 repository runs (excluding incomplete
 
 ## Proposed trial
 
-Cloudflare Workers scheduled handler, no exposed HTTP route. GitHub native cron remains at :48 UTC. Candidate fallback checks :58 and :18 (the latter checks the preceding :48 slot). Existing main publisher run success or active work suppresses dispatch; one recorded manual dispatch suppresses repeat in same slot. Expired trigger does not backfill. Unknown/malformed API results fail closed. No automatic POST retry after ambiguity. Existing GitHub workflow concurrency serializes executions, but REST listing is not an atomic lock; duplicate dispatch remains possible if native cron races or API visibility lags. No claim of exactly-once dispatch. Trial must quantify duplicates, latency and missed slots.
+Cloudflare Workers scheduled handler, no exposed HTTP route. GitHub native cron remains at :48 UTC. Candidate fallback checks :58 and :18 (the latter checks the preceding :48 slot and can only observe, even when dispatch is enabled). A POST may start only during the first minute after the :58 trigger; HTTP requests have an 8-second abort signal. Existing main publisher run success or active work suppresses dispatch; one recorded manual dispatch suppresses repeat in same slot. Expired trigger does not backfill. Unknown/malformed API results fail closed. No automatic POST retry after ambiguity. Existing GitHub workflow concurrency serializes executions, but REST listing is not an atomic lock; duplicate dispatch remains possible if native cron races or API visibility lags. Duplicate delivery of the same :58 trigger and uncertain POST outcomes cannot be ruled out; no exactly-once claim. The :18 observation cannot resubmit a possibly accepted POST. Trial must quantify duplicates, latency and missed slots.
 
 Reference:
 - https://developers.cloudflare.com/workers/configuration/cron-triggers/
@@ -16,7 +16,7 @@ Reference:
 - https://docs.github.com/en/rest/actions/workflows
 - https://docs.github.com/en/rest/actions/workflow-runs
 
-48 scheduled checks/day, at most 2 GitHub API calls/check. Workers Free plan has a 10 ms CPU cap for cron; benchmark actual execution against that limit. No paid plan is required by this design but free-tier feasibility is not proven, and account quotas/terms can change. GitHub workflow compute and asset hosting costs are separate. No paid services or account changes authorized by this document.
+48 scheduled checks/day, at most 72 GitHub API requests/day. GitHub documents that scheduled workloads can be delayed or dropped; this explains a possible mechanism, not the cause of each missing window. Workers Free plan has a 10 ms CPU cap for cron; benchmark actual execution against that limit. No paid plan is required by this design but free-tier feasibility is not proven, and account quotas/terms can change. GitHub workflow compute and asset hosting costs are separate. No paid services or account changes authorized by this document.
 
 ## Setup (owner action required; not performed)
 

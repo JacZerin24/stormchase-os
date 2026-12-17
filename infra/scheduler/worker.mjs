@@ -4,6 +4,9 @@
 const endpoint = "https://api.github.com/repos/JacZerin24/stormchase-os/actions/workflows/hrrr-live-publish.yml";
 const HOUR = 3600000;
 const OFFSET = 48 * 60000;
+const MINUTE = 60000;
+const TIMEOUT_MS = 8000;
+const dispatchMinute = ms => new Date(ms).getUTCMinutes() === 58;
 const slotAt = ms => Math.floor((ms - OFFSET) / HOUR) * HOUR + OFFSET;
 const stamp = ms => new Date(ms).toISOString();
 const events = new Set(["schedule", "workflow_dispatch", "push"]);
@@ -30,28 +33,38 @@ export function decide(runs, scheduledTime, now) {
   return {...evidence, action:"dispatch_candidate"};
 }
 
-export async function tick({scheduledTime, now=Date.now(), env, request=fetch}) {
+export async function tick({scheduledTime, clock=Date.now, env, request=fetch}) {
+  // An expired or malformed trigger must not consume an API call.
+  const preliminary = decide([], scheduledTime, clock());
+  if (preliminary.action !== "dispatch_candidate") return preliminary;
   if (!env.GITHUB_TOKEN) throw Error("Missing repository-scoped GitHub token");
   const headers = {"Authorization":"Bearer "+env.GITHUB_TOKEN,"Accept":"application/vnd.github+json",
                    "X-GitHub-Api-Version":"2026-03-10","User-Agent":"StormChaseOS-scheduler"};
-  const response = await request(endpoint+"/runs?branch=main&per_page=20", {headers, redirect:"error"});
+  const response = await request(endpoint+"/runs?branch=main&per_page=20", {headers, redirect:"error", signal:AbortSignal.timeout(TIMEOUT_MS)});
   if (!response.ok) throw Error("GitHub run-list HTTP "+response.status);
   const body = await response.json();
   if (!Array.isArray(body.workflow_runs) || body.workflow_runs.length > 20 ||
-      typeof body.total_count !== "number") throw Error("Invalid GitHub run-list response");
+      !Number.isSafeInteger(body.total_count) || body.total_count < body.workflow_runs.length) throw Error("Invalid GitHub run-list response");
   // Twenty newest runs suffice only when we have crossed the slot boundary.
   // If the page is saturated with current runs, fail closed.
   if (body.total_count > body.workflow_runs.length &&
       !body.workflow_runs.some(r => Date.parse(r.created_at) < slotAt(scheduledTime))) {
     throw Error("Run listing truncated within target window");
   }
-  const decision = decide(body.workflow_runs, scheduledTime, now);
+  const decision = decide(body.workflow_runs, scheduledTime, clock());
   if (decision.action !== "dispatch_candidate") return decision;
+  // :18 is observation only. This prevents the two configured triggers
+  // from submitting twice when an earlier POST outcome is unknown.
+  if (!dispatchMinute(scheduledTime)) return {...decision, action:"observation_only"};
   if (env.ENABLE_DISPATCH !== "true") return {...decision, action:"dry_run_would_dispatch"};
   // No blind POST retry: a timeout can occur after GitHub accepted the request.
-  // The next scheduled invocation rechecks recorded runs.
+  // Re-read the clock immediately before POST: GET must not stretch the
+  // active dispatch checkpoint. :58 gets at most one minute of start slack.
+  const submitAt = clock();
+  if (submitAt < scheduledTime || submitAt >= scheduledTime + MINUTE)
+    return {...decision, action:"skip_dispatch_deadline"};
   const result = await request(endpoint+"/dispatches", {method:"POST",
-    headers:{...headers,"Content-Type":"application/json"},redirect:"error",
+    headers:{...headers,"Content-Type":"application/json"},redirect:"error",signal:AbortSignal.timeout(TIMEOUT_MS),
     body:JSON.stringify({ref:"main"})});
   if (result.status !== 204 && result.status !== 200) throw Error("GitHub dispatch HTTP "+result.status);
   return {...decision, action:"dispatch_accepted", httpStatus:result.status};

@@ -15,27 +15,55 @@ test("non-main run cannot suppress main slot",()=>assert.equal(decide([{...run(n
 test("dry-run cannot POST",async()=>{
   let calls=0;
   const request=async(_url,opt)=>{calls++;assert.equal(opt.method,undefined);return new Response(JSON.stringify({total_count:0,workflow_runs:[]}));};
-  const r=await tick({scheduledTime:now,now,env:{GITHUB_TOKEN:"fixture"},request});
+  const r=await tick({scheduledTime:now,clock:()=>now,env:{GITHUB_TOKEN:"fixture"},request});
   assert.equal(r.action,"dry_run_would_dispatch");assert.equal(calls,1);
 });
 test("enabled mode dispatches fixed main workflow once",async()=>{
   const calls=[];
   const request=async(url,opt)=>{calls.push([url,opt]);return opt.method==="POST"?new Response(null,{status:204}):new Response(JSON.stringify({total_count:0,workflow_runs:[]}));};
-  const r=await tick({scheduledTime:now,now,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},request});
+  const r=await tick({scheduledTime:now,clock:()=>now,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},request});
   assert.equal(r.action,"dispatch_accepted");assert.equal(calls.length,2);
   assert.deepEqual(JSON.parse(calls[1][1].body),{ref:"main"});
   assert.match(calls[1][0],/hrrr-live-publish.yml\/dispatches$/);
 });
 test("API error fails closed without POST",async()=>{
   let calls=0;
-  await assert.rejects(tick({scheduledTime:now,now,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},request:async()=>{calls++;return new Response(null,{status:403});}}),/403/);
+  await assert.rejects(tick({scheduledTime:now,clock:()=>now,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},request:async()=>{calls++;return new Response(null,{status:403});}}),/403/);
   assert.equal(calls,1);
 });
 test("ambiguous POST failure is not blindly retried",async()=>{
   let calls=0;
-  await assert.rejects(tick({scheduledTime:now,now,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},request:async(_u,o)=>{calls++;if(o.method==="POST")throw Error("timeout");return new Response(JSON.stringify({total_count:0,workflow_runs:[]}));}}),/timeout/);
+  await assert.rejects(tick({scheduledTime:now,clock:()=>now,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},request:async(_u,o)=>{calls++;if(o.method==="POST")throw Error("timeout");return new Response(JSON.stringify({total_count:0,workflow_runs:[]}));}}),/timeout/);
   assert.equal(calls,2);
 });
 test("truncated current slot fails closed",async()=>{
-  await assert.rejects(tick({scheduledTime:now,now,env:{GITHUB_TOKEN:"fixture"},request:async()=>new Response(JSON.stringify({total_count:21,workflow_runs:Array.from({length:20},()=>run(now))}))}),/truncated/);
+  await assert.rejects(tick({scheduledTime:now,clock:()=>now,env:{GITHUB_TOKEN:"fixture"},request:async()=>new Response(JSON.stringify({total_count:21,workflow_runs:Array.from({length:20},()=>run(now))}))}),/truncated/);
+});
+
+test("second trigger is read only even when dispatch explicitly enabled",async()=>{
+  const late=at("14:18:00");
+  const r=await tick({scheduledTime:late,clock:()=>late,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},
+    request:async(_u,o)=>{assert.equal(o.method,undefined);return new Response(JSON.stringify({total_count:0,workflow_runs:[]}));}});
+  assert.equal(r.action,"observation_only");
+});
+test("expired trigger does not contact GitHub",async()=>{
+  const r=await tick({scheduledTime:now,clock:()=>at("14:49:00"),env:{},
+    request:async()=>assert.fail("Expired trigger issued a request")});
+  assert.equal(r.action,"skip_expired_trigger");
+});
+test("same-slot GET crossing the dispatch deadline cannot POST",async()=>{
+  let time=now;
+  const r=await tick({scheduledTime:now,clock:()=>time,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},
+    request:async(_u,o)=>{assert.equal(o.method,undefined);assert.ok(o.signal);time+=60000;return new Response(JSON.stringify({total_count:0,workflow_runs:[]}));}});
+  assert.equal(r.action,"skip_dispatch_deadline");
+});
+test("GET crossing into next slot cannot POST",async()=>{
+  let time=now;
+  const r=await tick({scheduledTime:now,clock:()=>time,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},
+    request:async(_u,o)=>{assert.equal(o.method,undefined);time=at("14:48:00");return new Response(JSON.stringify({total_count:0,workflow_runs:[]}));}});
+  assert.equal(r.action,"skip_expired_trigger");
+});
+test("impossible total count fails closed",async()=>{
+  await assert.rejects(tick({scheduledTime:now,clock:()=>now,env:{GITHUB_TOKEN:"fixture"},
+    request:async()=>new Response(JSON.stringify({total_count:0,workflow_runs:[run(now)]}))}),/Invalid GitHub run-list/);
 });
