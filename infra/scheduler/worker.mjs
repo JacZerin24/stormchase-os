@@ -44,7 +44,7 @@ export async function tick({scheduledTime, clock=Date.now, env, request=fetch}) 
   const headers = {"Accept":"application/vnd.github+json",
                    "X-GitHub-Api-Version":"2026-03-10","User-Agent":"StormChaseOS-scheduler"};
   if (env.GITHUB_TOKEN) headers.Authorization = "Bearer "+env.GITHUB_TOKEN;
-  const response = await request(endpoint+"/runs?branch=main&per_page=20", {headers, redirect:"error", signal:AbortSignal.timeout(TIMEOUT_MS)});
+  const response = await request(endpoint+"/runs?branch=main&per_page=20", {headers, redirect:"manual", signal:AbortSignal.timeout(TIMEOUT_MS)});
   if (!response.ok) throw Error("GitHub run-list HTTP "+response.status);
   const body = await response.json();
   if (!Array.isArray(body.workflow_runs) || body.workflow_runs.length > 20 ||
@@ -68,7 +68,7 @@ export async function tick({scheduledTime, clock=Date.now, env, request=fetch}) 
     return {...decision, action:"skip_dispatch_deadline"};
   if (!enabled) return {...decision, action:"dry_run_would_dispatch"};
   const result = await request(endpoint+"/dispatches", {method:"POST",
-    headers:{...headers,"Content-Type":"application/json"},redirect:"error",signal:AbortSignal.timeout(TIMEOUT_MS),
+    headers:{...headers,"Content-Type":"application/json"},redirect:"manual",signal:AbortSignal.timeout(TIMEOUT_MS),
     body:JSON.stringify({ref:"main"})});
   if (result.status !== 204 && result.status !== 200) throw Error("GitHub dispatch HTTP "+result.status);
   if (result.status === 200) {

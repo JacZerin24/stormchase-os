@@ -40,3 +40,7 @@ Seven-day trial: target >=95% of eligible refresh windows served, independently 
 ## Remaining work
 
 Implement stronger workflow-level duplicate suppression and deployment monotonicity (separate PR); investigate direct object storage and CDN, keeping web code deploys independent of data. External monitoring must eventually be independent of both scheduling systems.
+
+## Cloudflare runtime compatibility correction
+
+December 17 CST: the first observed scheduled invocation failed before sending its API request because the dashboard runtime rejected `redirect:"error"` without the fetch_redirect_error compatibility flag. The owner reported that the dashboard flag search had no matching option. Use `redirect:"manual"` for both requests; the existing GET and POST status checks reject redirects without following them. Regression tests cover GET and POST redirects. Keep dispatch disabled and restart the observation period after the first successful corrected invocation; actual deployed behavior remains to be verified. See https://developers.cloudflare.com/workers/runtime-apis/fetch/.

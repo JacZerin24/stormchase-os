@@ -99,3 +99,20 @@ test("malformed 200 dispatch receipt fails without retry",async()=>{
       new Response(JSON.stringify({total_count:0,workflow_runs:[]}));}}),/ambiguous/);
   assert.equal(calls,2);
 });
+
+test("GET redirects are not followed and cannot trigger POST",async()=>{
+  let calls=0;
+  await assert.rejects(tick({scheduledTime:now,clock:()=>now,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},request:async(_u,o)=>{
+    calls++;assert.equal(o.redirect,"manual");assert.equal(o.method,undefined);
+    return new Response(null,{status:302,headers:{Location:"https://example.com"}});
+  }}),/run-list HTTP 302/);
+  assert.equal(calls,1);
+});
+test("POST redirect fails without forwarding credentials or retry",async()=>{
+  let calls=0;
+  await assert.rejects(tick({scheduledTime:now,clock:()=>now,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},request:async(_u,o)=>{
+    calls++;assert.equal(o.redirect,"manual");
+    return o.method==="POST"?new Response(null,{status:307,headers:{Location:"https://example.com"}}):new Response(JSON.stringify({total_count:0,workflow_runs:[]}));
+  }}),/dispatch HTTP 307/);
+  assert.equal(calls,2);
+});
