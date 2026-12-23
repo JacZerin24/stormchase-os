@@ -65,7 +65,7 @@ export async function tick({scheduledTime, clock=Date.now, env, request=fetch}) 
     return {...decision, action:"skip_dispatch_deadline"};
   const result = await request(endpoint+"/dispatches", {method:"POST",
     headers:{...headers,"Content-Type":"application/json"},redirect:"error",signal:AbortSignal.timeout(TIMEOUT_MS),
-    body:JSON.stringify({ref:"main"})});
+    body:JSON.stringify({ref:"main",inputs:{fallback_slot:decision.slot.replace(/\.000Z$/,"Z")}})});
   if (result.status !== 204 && result.status !== 200) throw Error("GitHub dispatch HTTP "+result.status);
   return {...decision, action:"dispatch_accepted", httpStatus:result.status};
 }
