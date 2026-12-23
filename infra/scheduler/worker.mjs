@@ -70,9 +70,9 @@ async function githubHttpError(response, operation, authenticated, evidence) {
     else if (response.status === 429 || meta.retryAfterSeconds !== null) category = "rate_limited_unclassified";
     else category = "forbidden_unclassified";
   }
-  const error = Error("GitHub "+operation+" HTTP "+response.status+" ("+category+")");
-  error.githubDiagnostic = {schema:1, operation, category, slot:evidence.slot, scheduledAt:evidence.scheduledAt, checkedAt:evidence.checkedAt, action:"github_api_error", ...meta};
-  return error;
+  return Object.assign(Error("GitHub "+operation+" HTTP "+response.status+" ("+category+")"), {
+    githubDiagnostic: {schema:1, operation, category, slot:evidence.slot, scheduledAt:evidence.scheduledAt, checkedAt:evidence.checkedAt, action:"github_api_error", ...meta}
+  });
 }
 
 export function decide(runs, scheduledTime, now) {
