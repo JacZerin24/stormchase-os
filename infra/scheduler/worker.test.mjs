@@ -23,7 +23,7 @@ test("enabled mode dispatches fixed main workflow once",async()=>{
   const request=async(url,opt)=>{calls.push([url,opt]);return opt.method==="POST"?new Response(null,{status:204}):new Response(JSON.stringify({total_count:0,workflow_runs:[]}));};
   const r=await tick({scheduledTime:now,clock:()=>now,env:{GITHUB_TOKEN:"fixture",ENABLE_DISPATCH:"true"},request});
   assert.equal(r.action,"dispatch_accepted");assert.equal(calls.length,2);
-  assert.deepEqual(JSON.parse(calls[1][1].body),{ref:"main"});
+  assert.deepEqual(JSON.parse(calls[1][1].body),{ref:"main",inputs:{fallback_slot:"2026-12-16T13:48:00Z"}});
   assert.match(calls[1][0],/hrrr-live-publish.yml\/dispatches$/);
 });
 test("API error fails closed without POST",async()=>{
