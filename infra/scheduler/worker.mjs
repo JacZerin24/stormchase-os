@@ -11,6 +11,70 @@ const slotAt = ms => Math.floor((ms - OFFSET) / HOUR) * HOUR + OFFSET;
 const stamp = ms => new Date(ms).toISOString();
 const events = new Set(["schedule", "workflow_dispatch", "push"]);
 
+// Never log raw response bodies, request headers, URLs, or token values.
+// Error bodies can contain arbitrary text; classify only a bounded known message.
+const ERROR_BODY_LIMIT = 2048;
+function numericHeader(headers, name) {
+  const value = headers.get(name);
+  return value && /^\d{1,15}$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+}
+function readMetadata(response, authenticated) {
+  const h = response.headers;
+  const id = h.get("x-github-request-id");
+  const resource = h.get("x-ratelimit-resource");
+  return {
+    httpStatus: response.status, authenticated,
+    limit: numericHeader(h, "x-ratelimit-limit"),
+    remaining: numericHeader(h, "x-ratelimit-remaining"),
+    resetUnix: numericHeader(h, "x-ratelimit-reset"),
+    retryAfterSeconds: numericHeader(h, "retry-after"),
+    resource: ["core", "search", "graphql", "integration_manifest", "code_search", "dependency_snapshots", "code_scanning_upload", "actions_runner_registration"].includes(resource) ? resource : null,
+    requestId: id && /^[0-9A-Fa-f:]{8,80}$/.test(id) ? id : null
+  };
+}
+async function knownErrorMessage(response) {
+  // No unbounded text()/json() on arbitrary error responses.
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const buf = new Uint8Array(ERROR_BODY_LIMIT);
+  let size = 0;
+  try {
+    let complete = false;
+    for (let chunks = 0; chunks < 16; chunks++) {
+      const {done,value} = await reader.read();
+      if (done) { complete = true; break; }
+      if (size + value.byteLength > ERROR_BODY_LIMIT) return "";
+      buf.set(value,size);
+      size += value.byteLength;
+    }
+    if (!complete) return "";
+    const parsed = JSON.parse(new TextDecoder().decode(buf.subarray(0,size)));
+    return typeof parsed.message === "string" ? parsed.message.toLowerCase() : "";
+  } catch {
+    return "";
+  } finally {
+    // Cancel a capped or failed response stream without retrying the request.
+    try { void reader.cancel().catch(() => {}); } catch {}
+  }
+}
+async function githubHttpError(response, operation, authenticated, evidence) {
+  const meta = readMetadata(response, authenticated);
+  const message = [401,403,429].includes(response.status) ? await knownErrorMessage(response) : "";
+  let category = "http_error";
+  if (response.status === 401) category = "authentication";
+  else if ([403,429].includes(response.status)) {
+    if (meta.remaining === 0) category = "primary_rate_limit";
+    else if (message.includes("secondary rate limit")) category = "secondary_rate_limit";
+    else if (message.includes("resource not accessible by integration") ||
+             message.includes("resource not accessible by personal access token")) category = "insufficient_permissions";
+    else if (response.status === 429 || meta.retryAfterSeconds !== null) category = "rate_limited_unclassified";
+    else category = "forbidden_unclassified";
+  }
+  const error = Error("GitHub "+operation+" HTTP "+response.status+" ("+category+")");
+  error.githubDiagnostic = {schema:1, operation, category, slot:evidence.slot, scheduledAt:evidence.scheduledAt, checkedAt:evidence.checkedAt, action:"github_api_error", ...meta};
+  return error;
+}
+
 export function decide(runs, scheduledTime, now) {
   if (!Number.isFinite(scheduledTime) || !Number.isFinite(now)) throw Error("Invalid clock");
   const slot = slotAt(scheduledTime);
@@ -45,7 +109,7 @@ export async function tick({scheduledTime, clock=Date.now, env, request=fetch}) 
                    "X-GitHub-Api-Version":"2026-03-10","User-Agent":"StormChaseOS-scheduler"};
   if (env.GITHUB_TOKEN) headers.Authorization = "Bearer "+env.GITHUB_TOKEN;
   const response = await request(endpoint+"/runs?branch=main&per_page=20", {headers, redirect:"manual", signal:AbortSignal.timeout(TIMEOUT_MS)});
-  if (!response.ok) throw Error("GitHub run-list HTTP "+response.status);
+  if (!response.ok) throw await githubHttpError(response,"run-list",Boolean(env.GITHUB_TOKEN),preliminary);
   const body = await response.json();
   if (!Array.isArray(body.workflow_runs) || body.workflow_runs.length > 20 ||
       !Number.isSafeInteger(body.total_count) || body.total_count < body.workflow_runs.length) throw Error("Invalid GitHub run-list response");
@@ -55,7 +119,7 @@ export async function tick({scheduledTime, clock=Date.now, env, request=fetch}) 
       !body.workflow_runs.some(r => Date.parse(r.created_at) < slotAt(scheduledTime))) {
     throw Error("Run listing truncated within target window");
   }
-  const decision = decide(body.workflow_runs, scheduledTime, clock());
+  const decision = {...decide(body.workflow_runs, scheduledTime, clock()), githubRead: readMetadata(response,Boolean(env.GITHUB_TOKEN))};
   if (decision.action !== "dispatch_candidate") return decision;
   // :18 is observation only. This prevents the two configured triggers
   // from submitting twice when an earlier POST outcome is unknown.
@@ -70,7 +134,7 @@ export async function tick({scheduledTime, clock=Date.now, env, request=fetch}) 
   const result = await request(endpoint+"/dispatches", {method:"POST",
     headers:{...headers,"Content-Type":"application/json"},redirect:"manual",signal:AbortSignal.timeout(TIMEOUT_MS),
     body:JSON.stringify({ref:"main"})});
-  if (result.status !== 204 && result.status !== 200) throw Error("GitHub dispatch HTTP "+result.status);
+  if (result.status !== 204 && result.status !== 200) throw await githubHttpError(result,"dispatch",true,decision);
   if (result.status === 200) {
     // The 2026-03-10 API returns the run ID. If parsing fails, the POST
     // may still have succeeded; do not retry or claim an identified run.
@@ -83,7 +147,12 @@ export async function tick({scheduledTime, clock=Date.now, env, request=fetch}) 
 }
 export default {
   async scheduled(controller, env) {
-    const result = await tick({scheduledTime:controller.scheduledTime,env});
-    console.log(JSON.stringify(result));
+    try {
+      const result = await tick({scheduledTime:controller.scheduledTime,env});
+      console.log(JSON.stringify(result));
+    } catch (error) {
+      if (error?.githubDiagnostic) console.error(JSON.stringify(error.githubDiagnostic));
+      throw error;
+    }
   }
 };
