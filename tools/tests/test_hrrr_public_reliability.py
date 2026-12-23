@@ -12,7 +12,9 @@ def sample(slot, outcome=SUCCESS, valid=None, late=55):
     return {"observedAt":stamp(slot+timedelta(minutes=late)),
             "probe":{"checkedAt":stamp(slot+timedelta(minutes=49)), "result":outcome,
                      "assetIntegrityVerified":True,
-                     "latestValidAt":stamp(valid or (slot+timedelta(minutes=12)))}}
+                     "latestValidAt":stamp(valid or (slot+timedelta(minutes=12))),
+                     "snapshotCount":1, "verifiedSnapshotMembershipVersion":1,
+                     "verifiedSnapshotValidTimes":[stamp(valid or (slot+timedelta(minutes=12)))]}}
 
 
 class PublicReliabilityTests(unittest.TestCase):
@@ -48,3 +50,39 @@ class PublicReliabilityTests(unittest.TestCase):
         self.assertTrue(report["sevenDaySamplingCoverage"])
         self.assertTrue(report["allWindow95PercentTargetMet"])
         self.assertEqual(report["productionReliabilityGate"], "not assessed by this report")
+
+    def test_ahead_headline_with_verified_target_is_served(self):
+        s=sample(START,valid=START+timedelta(minutes=72))
+        s["probe"]["snapshotCount"]=2
+        s["probe"]["verifiedSnapshotValidTimes"].append(stamp(START+timedelta(minutes=12)))
+        r=assess(START,START+HOUR,[s])
+        self.assertEqual(r["windows"][0]["headlineRelation"],"ahead")
+        self.assertEqual(r["windows"][0]["targetMembership"],"present")
+        self.assertEqual(r["windows"][0]["state"],"served")
+
+    def test_ahead_without_target_is_not_served(self):
+        s=sample(START,valid=START+timedelta(minutes=72))
+        w=assess(START,START+HOUR,[s])["windows"][0]
+        self.assertEqual(w["headlineRelation"],"ahead")
+        self.assertEqual(w["targetMembership"],"absent")
+        self.assertEqual(w["state"],"expected_valid_hour_not_served")
+
+    def test_legacy_aligned_headline_is_unknown_not_absence_or_success(self):
+        s=sample(START)
+        del s["probe"]["verifiedSnapshotMembershipVersion"]
+        del s["probe"]["verifiedSnapshotValidTimes"]
+        del s["probe"]["snapshotCount"]
+        r=assess(START,START+HOUR,[s])
+        self.assertEqual(r["windows"][0]["headlineRelation"],"aligned")
+        self.assertEqual(r["windows"][0]["state"],"target_membership_unknown")
+        self.assertEqual(r["servedFractionAllWindows"],0)
+
+    def test_membership_mismatch_and_duplicates_rejected(self):
+        for values,count in [([stamp(START+timedelta(minutes=72))],1),
+                             ([stamp(START+timedelta(minutes=12))]*2,2),
+                             ([stamp(START+timedelta(minutes=12))],2)]:
+            s=sample(START)
+            s["probe"]["verifiedSnapshotValidTimes"]=values
+            s["probe"]["snapshotCount"]=count
+            with self.subTest(values=values,count=count),self.assertRaises(ValueError):
+                assess(START,START+HOUR,[s])

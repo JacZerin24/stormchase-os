@@ -16,3 +16,7 @@ Input is a JSON list with one record per sampled slot: `observedAt` is the UTC p
 - Use separate browser stale-state checks, controlled fixtures, and retain separate evidence for edge-cache regressions and public asset integrity. Require seven days, at least 95% eligible hourly windows served, meaningful source-readiness evidence, and no observed silently stale displays. No seven-day data have been collected for this protocol.
 
 No new provider, schedule, credential or expense is necessary for offline scoring.
+
+## Verified target membership (offline correction, December 23)
+
+The delivery probe records `verifiedSnapshotMembershipVersion: 1` and `verifiedSnapshotValidTimes` only after verifying all catalog members and their assets. The scorer validates the ordered list against `snapshotCount` and `latestValidAt`, then checks the exact target. A newer headline is not necessarily a missed target if its verified catalog also contains the target; an older headline cannot establish service. Legacy results without the list are explicitly `target_membership_unknown` and remain in the denominator. A failed/late probe still cannot count as a served window. Report headline relation separately from target membership; do not infer NOAA absence. This contract is a prerequisite to an eventual workflow-level duplicate suppression check, not permission to start independent monitoring or activate live fallback dispatch.
