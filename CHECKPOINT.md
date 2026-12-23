@@ -24,3 +24,10 @@
 ### P0 pre-merge independent review (December 17 UTC)
 
 - Reviewed exact-head CI for 3ed694ef5efe4f9542fd1b2d7e91677bd6dcae56: all four workflows passed before new changes. Added token-free public dry-run, versioned dispatch receipt evidence, tighter dry-run deadline classification, wider publisher unit CI coverage, and a frontend-only ordinary Pages push trigger. See docs/SC-R01-P0-REVIEW.md. New head requires CI verification; owner approval and external dry-run setup remain separate. No paid resource, credential, production merge or scheduler activation.
+
+## 2026-12-23 scheduler reliability recovery (UTC)
+
+- Reviewed existing draft #34 at `8013361f62ffd17c1f25b1fbeebbd842e55ad9b1`, main `6492bdc4bb157458edae922d2c544e66fc67f9cb`. Main is unchanged by this candidate. The owner had separately deployed a read-only Worker; there was no live fallback dispatch.
+- Preserved/reconciled the first complete observed 24 h Cloudflare dry run: 48/48 expected invocations, 22 successes, 26 GitHub run-list HTTP 403 failures; 12 hypothetical :58 candidates. A late native run followed one candidate. HTTP 403 cause not yet established. No uptime conclusion.
+- This candidate introduces bounded structured diagnostics, including safe header values and recognized error categories, while retaining no POST retry, no raw error body logging and fail-closed checks. Actual local test: `node --test infra/scheduler/worker.test.mjs` 34 passed, 0 failed (Node 24.24.0). No Cloudflare deployment or credentials changes. See [scheduler recovery](docs/HRRR_SCHEDULER_RECOVERY.md).
+- Next: inspect exact-head CI, independently review diagnostic code, obtain owner approval for a read-only diagnostic deployment, and design/test workflow-level duplicate prevention before enabling any live dispatch. The prospective 7-day reliability gate remains untested; no public forecast-science validation claimed.
