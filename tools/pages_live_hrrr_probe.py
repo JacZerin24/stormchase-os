@@ -136,6 +136,9 @@ def check(now: datetime | None = None)->dict:
         "latestSourceObservedAt":records[0].get("sourceObservedAt"),
         "validHourAge":round(lag,3),"snapshotCount":len(records),
         "files":files, "assetIntegrityVerified": True,
+        # Every catalog member above completed source/manifest and asset hash checks.
+        "verifiedSnapshotMembershipVersion":1,
+        "verifiedSnapshotValidTimes":[r["validAt"] for r in records],
     }
     if lag > 3:
         raise ProbeFailure("stale_forecast", "Newest public forecast exceeds three-hour valid-age limit", evidence)

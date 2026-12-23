@@ -49,6 +49,38 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(result["validHourAge"],3)
         self.assertTrue(result["assetIntegrityVerified"])
         self.assertEqual(len(result["files"]),7)
+        self.assertEqual(result["verifiedSnapshotMembershipVersion"],1)
+        self.assertEqual(result["verifiedSnapshotValidTimes"],[VALID])
+
+    def test_every_verified_catalog_member_is_reported_not_just_headline(self):
+        from copy import deepcopy
+        from datetime import timedelta
+        c,m=fixtures()
+        older=deepcopy(m)
+        def earlier(value):
+            return (datetime.fromisoformat(value.replace("Z","+00:00"))-timedelta(hours=1)).isoformat().replace("+00:00","Z")
+        for name in ("validAt","latestRunAt","sourceIndexObservedAt","generatedAt"):
+            older[name]=earlier(older[name])
+        for image in older["images"]:
+            for name in ("runAt","validAt"):
+                image[name]=earlier(image[name])
+        rec=deepcopy(c["snapshots"][0])
+        rec["id"]="20261217T02Z"
+        rec["manifest"]="runs/20261217T02Z/candidate.json"
+        for name in ("validAt","runAt","sourceObservedAt"):
+            rec[name]=earlier(rec[name])
+        c["snapshots"].append(rec)
+        def reader(path):
+            if path=="latest.json": raw=json.dumps(c).encode()
+            elif path==ROOT+"candidate.json": raw=json.dumps(m).encode()
+            elif path==rec["manifest"]: raw=json.dumps(older).encode()
+            else: raw=RAW
+            return raw,{"url":path,"status":200,"bytes":len(raw)}
+        with patch("tools.pages_live_hrrr_probe.read",reader):
+            result=check(at(3))
+        self.assertEqual(result["latestValidAt"],VALID)
+        self.assertEqual(result["verifiedSnapshotValidTimes"],[VALID,older["validAt"]])
+        self.assertEqual(len(result["files"]),13)
 
     def test_stale_report_preserves_age_and_hash_evidence_without_retry(self):
         c,m=fixtures()
