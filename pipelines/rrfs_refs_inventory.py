@@ -148,6 +148,22 @@ def probe(model, run, getter=get):
         report.update(listedCount=len(rows), listingTruncated=truncated,
                       keySample=[r["key"] for r in rows[:10]])
         pair = select(rows, model, run)
+        if not pair and truncated:
+            # First live survey showed thousands of soundings before RRFS
+            # grids, and REFS products under ensprod/. Narrow once, do not
+            # paginate an entire cycle or treat a truncated list as absence.
+            family = (f"rrfs.t{run:%H}z.2dfld.3km.f" if model == "rrfs"
+                      else f"ensprod/refs.t{run:%H}z.prob.f")
+            focused = prefix + family
+            url = BASE+"?"+urlencode({"list-type": 2, "prefix": focused, "max-keys": MAX_KEYS})
+            meta, body = getter(url, MAX_LIST)
+            report.update(focusedPrefix=focused, focusedListingUrl=url, focusedListing=meta)
+            if body is None:
+                return {**report, "state": "listing_unavailable"}
+            rows, truncated = parse_listing(body, focused)
+            report.update(focusedCount=len(rows), focusedTruncated=truncated,
+                          focusedKeySample=[r["key"] for r in rows[:10]])
+            pair = select(rows, model, run)
         if not pair:
             return {**report, "state": "no_pair_in_sample"}
         lead, idx, grib = pair
