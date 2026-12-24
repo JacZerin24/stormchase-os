@@ -1,0 +1,29 @@
+name: RRFS REFS source qualification (read only)
+on:
+  push:
+    branches: [research/sc-m01-source-survey]
+    paths: ['.github/workflows/rrfs-refs-source-survey.yml', 'pipelines/rrfs_refs_inventory.py', 'pipelines/tests/test_rrfs_refs_inventory.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test bounded inventory contract (synthetic fixtures only)
+        run: python -m unittest pipelines.tests.test_rrfs_refs_inventory -v
+      - name: Survey operational NOAA bucket (metadata only)
+        run: python -m pipelines.rrfs_refs_inventory --out reports/rrfs-refs-source-survey.json
+      - name: Preserve observed metadata or failure report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rrfs-refs-source-survey
+          path: reports/rrfs-refs-source-survey.json
+          if-no-files-found: warn
+          retention-days: 14
