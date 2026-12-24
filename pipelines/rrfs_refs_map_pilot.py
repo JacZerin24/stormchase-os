@@ -5,7 +5,7 @@ import argparse
 import hashlib
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.request import Request, build_opener
 
@@ -56,10 +56,13 @@ def download(key, size, entry):
     return body, expected
 
 
-def map_field(path, tag, threshold, report, out, bounds=None):
+def map_field(path, tag, threshold, report, out, bounds=None, run=RUN, lead=LEAD, field_kind='temperature'):
     # Import GDAL/rasterio before ecCodes, consistent with existing pipeline.
     from pipelines.hrrr_georeg import BOUNDS, STEP_DEG, raster_grid, unit_sphere, write_cog, png_rgba
     BOUNDS = BOUNDS if bounds is None else bounds
+    valid_time = run + timedelta(hours=lead)
+    if field_kind not in ("temperature", "reflectivity"):
+        raise ValueError("Unsupported deterministic field")
     import numpy as np
     import eccodes as ec
     from scipy.spatial import cKDTree
@@ -94,10 +97,14 @@ def map_field(path, tag, threshold, report, out, bounds=None):
                 k = "typeOf"+surface+"FixedSurface"
                 m[k+"Code"] = int(ec.codes_get_long(gid, k))
             report["gribMetadata"] = m
-            if (m["edition"],m["centre"],m["dataDate"],m["dataTime"],m["validityDate"],m["validityTime"],m["endStep"]) != (2,"kwbc",20261224,0,20261224,400,4):
+            if (m["edition"],m["centre"],m["dataDate"],m["dataTime"],m["validityDate"],m["validityTime"],m["endStep"]) != (2,"kwbc",int(run.strftime("%Y%m%d")),int(run.strftime("%H%M")),int(valid_time.strftime("%Y%m%d")),int(valid_time.strftime("%H%M")),lead):
                 raise ValueError("GRIB origin, run or valid-time mismatch")
             ident = (m["discipline"],m["parameterCategory"],m["parameterNumber"])
-            if threshold is None:
+            if threshold is None and field_kind == "reflectivity":
+                if ident not in ((0,16,5),(0,16,196)) or m["typeOfFirstFixedSurfaceCode"] not in (10,200) or m["stepType"] != "instant" or m["startStep"] != lead or m["units"] not in ("dB","dBZ","unknown"):
+                    raise ValueError("Wrong deterministic composite reflectivity identity")
+                low,high=-40,95
+            elif threshold is None:
                 if ident != (0,0,0) or (m["typeOfLevel"],m["level"],m["units"]) != ("heightAboveGround",2,"K") or m["stepType"] != "instant":
                     raise ValueError("Wrong temperature identity")
                 low, high = 150,350
@@ -111,7 +118,7 @@ def map_field(path, tag, threshold, report, out, bounds=None):
                 sf, sv = m["scaleFactorOf"+side+"Limit"],m["scaledValueOf"+side+"Limit"]
                 if sf is None or sv is None or not abs(sv*10.0**(-sf)-threshold)<1e-6:
                     raise ValueError("GRIB exceedance threshold mismatch")
-                if m["stepType"] != "instant" or m["startStep"] != LEAD or m["productDefinitionTemplateNumber"] != 5:
+                if m["stepType"] != "instant" or m["startStep"] != lead or m["productDefinitionTemplateNumber"] != 5:
                     raise ValueError("Expected observed instantaneous probability product template")
                 if threshold == 40 and m["typeOfFirstFixedSurfaceCode"] not in (10,200):
                     raise ValueError("Composite reflectivity vertical semantics mismatch")
@@ -179,7 +186,13 @@ def map_field(path, tag, threshold, report, out, bounds=None):
             ec.codes_release(gid)
     # Data-layer PNG + a standalone labeled image. Underlying REFS parameter
     # units are threshold units; probability data values use percent.
-    if threshold is None:
+    if threshold is None and field_kind == "reflectivity":
+        from pipelines.hrrr_convective_render import COLOR,paint
+        rgba=paint(a,"refc")
+        cuts,palette,_=COLOR["refc"]
+        ticks=[str(x) for x in cuts]
+        title=("HRRR" if tag.startswith("hrrr") else "RRFS")+" | Simulated composite reflectivity (dBZ)"
+    elif threshold is None:
         rgba=png_rgba(a,"temperature")
         title=("HRRR" if tag.startswith("hrrr") else "RRFS")+" | 2 m temperature (F)"
         ticks=["0","20","32","40","50","60","70","80","90","100","110"]
@@ -206,7 +219,7 @@ def map_field(path, tag, threshold, report, out, bounds=None):
     except OSError:
         big=normal=ImageFont.load_default()
     draw.text((40,24),title,fill="white",font=big)
-    draw.text((40,60),"00Z Dec 24 2026 | F004 | valid 04Z UTC | NOAA NODD",fill="white",font=normal)
+    draw.text((40,60),f"{run:%HZ %b %d %Y} | F{lead:03d} | valid {valid_time:%d %b %HZ} UTC | NOAA NODD",fill="white",font=normal)
     # Scale width to approximate local geographic aspect ratio.
     # Fit to a 600px-high viewport; preserve approximate lon*cos(lat)/lat.
     panel=Image.fromarray(rgba,"RGBA").resize((675,600),Image.Resampling.NEAREST)
@@ -226,6 +239,7 @@ def map_field(path, tag, threshold, report, out, bounds=None):
         draw.text((x,777),label,fill="white",font=normal)
     draw.text((40,812),"ARCHIVED RESEARCH | Native nearest-point sampling | Not a warning or tornado probability",fill="white",font=normal)
     canvas.save(out/(tag+"_preview.png"))
+    report["previewSHA256"]=hashlib.sha256((out/(tag+"_preview.png")).read_bytes()).hexdigest()
     report["state"]="decoded_mapped_research_only"
     report["bounds"]=list(BOUNDS)
     return a

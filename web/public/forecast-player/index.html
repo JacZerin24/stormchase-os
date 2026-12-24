@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>StormChase OS | Forecast Player (research)</title><link rel="stylesheet" href="./player.css"></head>
+<body><header><a href="../">STORMCHASE <strong>OS</strong></a><span>FORECAST CENTER / RESEARCH</span></header>
+<main><div class="eyebrow">ARCHIVED GUIDANCE • NOT CURRENT WEATHER</div><h1>Model player</h1><p class="intro">Explore source-validated NOAA model forecast frames. This prototype is a fixed archive, not an operational feed.</p>
+<section class="controls" aria-label="Forecast selection">
+<label>Model<select id="model"></select></label><label>Product<select id="product"></select></label><label>Initialization UTC<select id="run"></select></label><label>Sector<select id="sector"></select></label>
+</section>
+<section class="viewer" aria-label="Forecast viewer"><div class="mapbar"><div><strong id="field">Loading archive…</strong><div id="valid"></div></div><div class="zoom"><button id="zoomout" aria-label="Zoom out">−</button><button id="zoomin" aria-label="Zoom in">+</button><button id="resetzoom">Reset</button></div></div>
+<div id="viewport"><img id="map" alt="" hidden><div id="notice" role="status" aria-live="polite">Loading catalog…</div></div>
+<div id="meta" class="meta"></div>
+</section>
+<section class="timeline" aria-label="Forecast playback">
+<div class="timeline-head"><strong id="lead">Forecast hour</strong><span id="availability"></span></div><input id="scrub" type="range" min="0" max="0" value="0" aria-label="Forecast frame"><div id="frames" class="frames"></div>
+<div class="transport"><button id="first" aria-label="First frame">|◀</button><button id="prev" aria-label="Previous frame">◀</button><button id="play" class="primary" aria-label="Play">Play</button><button id="next" aria-label="Next frame">▶</button><button id="last" aria-label="Last frame">▶|</button>
+<label>Speed<select id="speed"><option value="1400">Slow</option><option value="850" selected>Normal</option><option value="450">Fast</option></select></label><label class="inline"><input id="loop" type="checkbox" checked>Loop</label><label>From<select id="start"></select></label><label>To<select id="end"></select></label></div>
+</section><p class="foot">Source: NOAA NODD. Forecasts are not observations, warnings, or calibrated tornado probabilities. REFS neighborhood radius and realized membership remain under review. Same-source geographic QA is not independent forecast verification.</p>
+</main><script type="module" src="./player.mjs"></script></body></html>
