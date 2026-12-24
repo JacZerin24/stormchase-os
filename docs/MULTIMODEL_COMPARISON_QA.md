@@ -1,0 +1,18 @@
+# SC-M01 comparison and REFS scientific interpretation
+Updated 2026-12-24. Research-only; no operational or skill claim.
+
+## Evidence carried forward
+- Source survey [51538080400](https://github.com/JacZerin24/stormchase-os/actions/runs/51538080400) retrieved actual RRFS and REFS index records.
+- Map pilot [51539343133](https://github.com/JacZerin24/stormchase-os/actions/runs/51539343133) acquired and decoded all three messages, mapped the original Southern Plains area with 100% coverage and passed 48 same-source geolocation crosschecks. Both local probability maps were zero; full-domain maxima were 100% REFC and 78% UH. These are not observed storms or forecast-skill results.
+- This branch adds a fixed candidate-region diagnostic (14 boxes) and a matching HRRR 00Z F004 acquisition. Selecting a region using predicted probabilities is allowed only for renderer stress-testing, not for sampling verification cases. Compare temperatures on matching output pixel centers, units, initialization, and valid hour. RRFS minus HRRR is disagreement, not bias/error against truth.
+
+## Official documentation and interpretation
+- [NWS SCN 26-48](https://www.weather.gov/media/notification/pdf_2026/scn26-48_RRFS_and_REFS_Implementation.pdf), sections 1–2: RRFS deterministic hourly; 84 h at 00/06/12/18 UTC and 18 h otherwise. Five RRFS ensemble members at synoptic cycles. REFS scheduled at synoptic cycles through 60 h; CONUS design combines current and six-hour-old RRFS deterministic, RRFS ensemble and HRRR guidance (nominally 14 members). Actual contribution/availability for a particular cycle is not independently checked by the observed GRIB count metadata. Do not assume three independent models.
+- [NCO REFS inventory](https://www.nco.ncep.noaa.gov/pmb/products/refs/refs.t06z.prob.f32.conus.grib2.shtml), records 1–5 and 11–13: REFC neighborhood exceedance and neighborhood exceedance of the hourly maximum UH in the 2–5 km AGL layer. The observed probability template labels the forecast at its valid hour, but the underlying UH statistic is an hourly maximum, not instantaneous UH. Record the underlying statistic separately from the GRIB probability template. Exact neighborhood radius/smoothing and hour-bound convention require direct current product documentation or source algorithm validation; do not import old SPC HREF methodology as REFS fact.
+- REFC >40 dBZ and UH >75 m²/s² thresholds are native field thresholds, not calibrated severe/tornado probabilities. Keep percent values as probability, not reflectivity or UH units. No assumed raw member count from a smoothed probability.
+
+## Remaining gates
+1. Inspect images directly; check color scale, axes, no-data handling and nonzero field behavior. Compare to independent official viewer or independent decoder when feasible. Same-source ecCodes nearest reference checks are spatial QA, not independent forecast truth.
+2. Repeat on a prospectively selected real event and quiet control; verify comparison logic with different model initialization but common valid time. Document native resolution, interval, forecast lead and grid sampling.
+3. Define common manifest/adapter contract with semantic field identity, model-specific cadence, source SHA, asset SHA, valid interval, observation time distinct from source first-publication time. Require exact unit/interval alignment for deterministic comparison. Never compare ensemble probability to deterministic intensity as if like units.
+4. Build a review-only selector once the asset contract is verified. Production publishing remains gated on SC-R01 #31, source availability, independent field QA and per-model freshness rules. Do not change Cloudflare settings here.

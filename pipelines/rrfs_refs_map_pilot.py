@@ -56,9 +56,10 @@ def download(key, size, entry):
     return body, expected
 
 
-def map_field(path, tag, threshold, report, out):
+def map_field(path, tag, threshold, report, out, bounds=None):
     # Import GDAL/rasterio before ecCodes, consistent with existing pipeline.
     from pipelines.hrrr_georeg import BOUNDS, STEP_DEG, raster_grid, unit_sphere, write_cog, png_rgba
+    BOUNDS = BOUNDS if bounds is None else bounds
     import numpy as np
     import eccodes as ec
     from scipy.spatial import cKDTree
@@ -180,7 +181,7 @@ def map_field(path, tag, threshold, report, out):
     # units are threshold units; probability data values use percent.
     if threshold is None:
         rgba=png_rgba(a,"temperature")
-        title="RRFS | 2 m temperature (F)"
+        title=("HRRR" if tag.startswith("hrrr") else "RRFS")+" | 2 m temperature (F)"
         ticks=["0","20","32","40","50","60","70","80","90","100","110"]
         from pipelines.hrrr_georeg import BREAKS_F,COLORS
         palette=COLORS
@@ -195,7 +196,7 @@ def map_field(path, tag, threshold, report, out):
     png=out/(tag+".png")
     Image.fromarray(rgba,"RGBA").save(png)
     cog=out/(tag+".tif")
-    report["cogSHA256"]=write_cog(cog,a)
+    report["cogSHA256"]=write_cog(cog,a,BOUNDS)
     report["pngSHA256"]=hashlib.sha256(png.read_bytes()).hexdigest()
     canvas=Image.new("RGB",(1000,850),(20,28,42))
     draw=ImageDraw.Draw(canvas)
@@ -210,14 +211,13 @@ def map_field(path, tag, threshold, report, out):
     # Fit to a 600px-high viewport; preserve approximate lon*cos(lat)/lat.
     panel=Image.fromarray(rgba,"RGBA").resize((675,600),Image.Resampling.NEAREST)
     canvas.paste(panel,(145,100),panel)
-    for i in range(7):
-        lat=33+i
-        y=100+600*(39.4-lat)/6.4
+    w,s,e,n=BOUNDS
+    for lat in range(int(np.ceil(s)),int(np.floor(n))+1):
+        y=100+600*(n-lat)/(n-s)
         draw.line((139,y,145,y),fill="white")
         draw.text((83,y-8),f"{lat}N",fill="white",font=normal)
-    for j in range(10):
-        lon=-103+j
-        x=145+675*(lon+103)/9
+    for lon in range(int(np.ceil(w)),int(np.floor(e))+1):
+        x=145+675*(lon-w)/(e-w)
         draw.line((x,700,x,706),fill="white")
         draw.text((x-20,710),f"{-lon}W",fill="white",font=normal)
     for j,(color,label) in enumerate(zip(palette,ticks)):
@@ -227,6 +227,8 @@ def map_field(path, tag, threshold, report, out):
     draw.text((40,812),"ARCHIVED RESEARCH | Native nearest-point sampling | Not a warning or tornado probability",fill="white",font=normal)
     canvas.save(out/(tag+"_preview.png"))
     report["state"]="decoded_mapped_research_only"
+    report["bounds"]=list(BOUNDS)
+    return a
 
 
 def main():
