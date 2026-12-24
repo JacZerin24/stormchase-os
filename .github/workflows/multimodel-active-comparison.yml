@@ -1,0 +1,27 @@
+name: Multimodel active case and same-valid comparison
+on:
+  push:
+    branches: [research/sc-m01-active-comparison]
+    paths: ['pipelines/multimodel_active_comparison.py','pipelines/tests/test_multimodel_active_comparison.py','pipelines/rrfs_refs_map_pilot.py','.github/workflows/multimodel-active-comparison.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r pipelines/requirements-hrrr-pinned.txt
+      - run: python -m unittest pipelines.tests.test_rrfs_refs_inventory pipelines.tests.test_multimodel_active_comparison -v
+      - run: python -m pipelines.multimodel_active_comparison --out reports/active-comparison
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multimodel-active-comparison
+          path: reports/active-comparison/
+          retention-days: 14
+          if-no-files-found: warn
