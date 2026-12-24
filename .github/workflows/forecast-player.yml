@@ -1,0 +1,47 @@
+name: Archived multimodel forecast player
+on:
+  push:
+    branches: [research/sc-m02-model-player]
+    paths: ['pipelines/forecast_player_archive.py','pipelines/rrfs_refs_map_pilot.py','pipelines/tests/test_forecast_player_archive.py','web/public/forecast-player/**','web/tests/forecast-player.test.mjs','tools/forecast_player_browser.py','.github/workflows/forecast-player.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  player:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest pipelines.tests.test_rrfs_refs_inventory pipelines.tests.test_forecast_player_archive -v
+      - run: node --test web/tests/forecast-player.test.mjs
+      - run: python -m pip install -r pipelines/requirements-hrrr-pinned.txt 'playwright==1.56.0'
+      - name: Generate three real forecast hours for all six series
+        id: generate
+        run: python -m pipelines.forecast_player_archive --out web/public/forecast-player/data
+        continue-on-error: true
+      - run: python -m playwright install --with-deps chromium
+      - name: Desktop and mobile player QA
+        run: |
+          python -m http.server 4173 --bind 127.0.0.1 --directory web/public >player-server.log 2>&1 &
+          sleep 2
+          python tools/forecast_player_browser.py
+      - name: Require complete real archive
+        if: always()
+        run: test "${{ steps.generate.outcome }}" = success
+      - name: Preserve standalone prototype and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: multimodel-forecast-player
+          path: |
+            web/public/forecast-player/
+            player-browser-artifacts/
+            player-server.log
+          if-no-files-found: warn
+          retention-days: 14
