@@ -86,6 +86,12 @@ def map_field(path, tag, threshold, report, out):
                 "totalNumberOfForecastProbabilities","typeOfGeneratingProcess","missingValue",
                 "Nx","Ny","DxInMetres","DyInMetres")
             m = {k:key(gid,k) for k in names}
+            # ecCodes may return a display alias (e.g. "sfc") instead of
+            # the underlying GRIB code-table integer. Explicitly request the
+            # numeric encoding; never whitelist the display alias.
+            for surface in ("First", "Second"):
+                k = "typeOf"+surface+"FixedSurface"
+                m[k+"Code"] = int(ec.codes_get_long(gid, k))
             report["gribMetadata"] = m
             if (m["edition"],m["centre"],m["dataDate"],m["dataTime"],m["validityDate"],m["validityTime"],m["endStep"]) != (2,"kwbc",20261224,0,20261224,400,4):
                 raise ValueError("GRIB origin, run or valid-time mismatch")
@@ -104,12 +110,16 @@ def map_field(path, tag, threshold, report, out):
                 sf, sv = m["scaleFactorOf"+side+"Limit"],m["scaledValueOf"+side+"Limit"]
                 if sf is None or sv is None or not abs(sv*10.0**(-sf)-threshold)<1e-6:
                     raise ValueError("GRIB exceedance threshold mismatch")
+                if m["stepType"] != "instant" or m["startStep"] != LEAD or m["productDefinitionTemplateNumber"] != 5:
+                    raise ValueError("Expected observed instantaneous probability product template")
+                if threshold == 40 and m["typeOfFirstFixedSurfaceCode"] not in (10,200):
+                    raise ValueError("Composite reflectivity vertical semantics mismatch")
                 if threshold == 75:
                     surfaces=[]
                     for s in ("First","Second"):
                         scale=m["scaleFactorOf"+s+"FixedSurface"]
                         val=m["scaledValueOf"+s+"FixedSurface"]
-                        if m["typeOf"+s+"FixedSurface"] not in (103,"103") or scale is None or val is None:
+                        if m["typeOf"+s+"FixedSurfaceCode"] != 103 or scale is None or val is None:
                             raise ValueError("UH vertical layer unresolved")
                         surfaces.append(val*10.0**(-scale))
                     if sorted(surfaces)!=[2000,5000]:
@@ -197,7 +207,6 @@ def map_field(path, tag, threshold, report, out):
     draw.text((40,24),title,fill="white",font=big)
     draw.text((40,60),"00Z Dec 24 2026 | F004 | valid 04Z UTC | NOAA NODD",fill="white",font=normal)
     # Scale width to approximate local geographic aspect ratio.
-    panel=Image.fromarray(rgba,"RGBA").resize((850,740),Image.Resampling.NEAREST)
     # Fit to a 600px-high viewport; preserve approximate lon*cos(lat)/lat.
     panel=Image.fromarray(rgba,"RGBA").resize((675,600),Image.Resampling.NEAREST)
     canvas.paste(panel,(145,100),panel)
