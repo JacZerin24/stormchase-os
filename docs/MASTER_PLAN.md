@@ -1,6 +1,6 @@
 # StormChase OS — Master product vision and recovery plan
 
-Status: proposed development plan, not an operational service. Checkpoint: main 4387233f7fd52d31a0559ecde9d82de9d4958a4e, audited 2026-12-16.
+Status: proposed development plan, not an operational service. Multi-model foundation proposal: [SC-M01](MULTIMODEL_FOUNDATION.md) (2026-12-24). Checkpoint: main 4387233f7fd52d31a0559ecde9d82de9d4958a4e, audited 2026-12-16.
 
 ## Product vision
 
@@ -10,7 +10,7 @@ A single professional, map-first desktop/mobile storm-chasing workspace from ext
 |---|---|---|
 | Foundation | React/MapLibre, SPC categorical Days 1–3, NWS TOR/SVR polygons | Real browser, official geometry/revisions, error/freshness and mobile QA |
 | Model intelligence | Regional HRRR 2-m T publisher; seven archived convective maps; 69 matched source index fields in a sampled run | Reliable delivery first, independent bitmap/numerical checks, then live REFC/UH/CAPE/SRH and valid-hour animation |
-| Other model guidance | RAP inventory research | Verify actual current provider/model status, coverage, terms, source and grid; then RRFS/REFS and ensemble comparisons |
+| Foundational multi-model guidance | HRRR pilot; operational RRFS/REFS source catalogs documented; RAP inventory research | Qualify actual RRFS/REFS data in parallel with SC-R01; shared model contract and separate adapters before expanding live HRRR-only fields. RAP remains optional. |
 | Soundings and upper air | Wind-only research primitives | Real RAOB/model profiles, independent MetPy verification, thermodynamics and interactive Skew-T/hodographs |
 | Severe-weather center | Categorical overlays; probability/CIG schema research | Product semantics and geometry, watches/MDs, warning lifecycle |
 | Live operations | Not established | NEXRAD/MRMS, GOES, surface and mesoscale observations, storm motion and uncertainty, source-specific latency |
@@ -35,7 +35,7 @@ Proposed recovery gate: seven days of independent measurements covering expected
 ## Subsequent development
 
 1. Decouple model asset publication from website deployments; assess object storage/CDN, external scheduler, resource caps and cost at expected traffic. Keep GitHub authoritative for code, CI and docs. No paid commitment before budget and approval.
-2. Build forecast center and official SPC/NWS data QA, starting with a narrow verified severe-convective field set.
+2. Build the shared HRRR/RRFS/REFS forecast center and official SPC/NWS data QA, starting with a narrow verified multi-model slice. See [SC-M01](MULTIMODEL_FOUNDATION.md); source qualification may proceed during SC-R01, but new production publishing waits for reliability and scientific gates.
 3. Add live radar, satellite and mesoscale analysis, then forecast-object and observed-storm tracking with distinct labels.
 4. Add terrain/road intelligence and mobile navigation context, never promise safe routes.
 5. Develop and independently validate chase-target methods, historical replay and personal chase tools.
